@@ -793,6 +793,7 @@
     <Compile Include="Cli\Commands\PaintingCommand.cs" />
     <Compile Include="Cli\Commands\PickCommand.cs" />
     <Compile Include="Cli\Commands\QueryCommand.cs" />
+    <Compile Include="Cli\Mcp\McpLineWriter.cs" />
     <Compile Include="Cli\Mcp\McpServer.cs" />
     <Compile Include="Cli\Mcp\McpTool.cs" />
     <Compile Include="Cli\Mcp\McpToolCatalog.cs" />

@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -26,6 +28,10 @@ namespace CAIME
         private readonly TextReader _input;
         private readonly TextWriter _output;
         private readonly IReadOnlyList<McpTool> _tools;
+        private readonly object _outputLock = new object();
+        private readonly object _callsLock  = new object();
+        private readonly HashSet<string> _inFlight  = new HashSet<string>();
+        private readonly HashSet<string> _cancelled = new HashSet<string>();
 
         public McpServer(TextReader input, TextWriter output, IReadOnlyList<McpTool> tools)
         {
@@ -48,37 +54,188 @@ namespace CAIME
 
         public int Run()
         {
-            string line;
-            while ((line = _input.ReadLine()) != null)
-            {
-                if (line.Trim().Length == 0)
-                {
-                    continue;
-                }
+            var jobs   = new BlockingCollection<Func<JToken>>();
+            var reader = new Thread(() => ReadMessages(jobs)) { IsBackground = true, Name = "mcp-reader" };
+            reader.Start();
 
-                var response = HandleMessage(line);
+            foreach (var job in jobs.GetConsumingEnumerable())
+            {
+                var response = job();
                 if (response != null)
                 {
-                    _output.WriteLine(response.ToString(Formatting.None));
-                    _output.Flush();
+                    WriteMessage(response);
                 }
             }
 
             return CliConsole.ExitSuccess;
         }
 
-        public JObject HandleMessage(string text)
+        public JToken HandleMessage(string text)
         {
-            JToken message;
+            var message = Parse(text, out var parseError);
+            return message == null ? parseError : Handle(message);
+        }
+
+        private void ReadMessages(BlockingCollection<Func<JToken>> jobs)
+        {
             try
             {
-                message = JToken.Parse(text);
+                string line;
+                while ((line = _input.ReadLine()) != null)
+                {
+                    if (line.Trim().Length > 0)
+                    {
+                        Dispatch(line, jobs);
+                    }
+                }
+            }
+            finally
+            {
+                jobs.CompleteAdding();
+            }
+        }
+
+        private void Dispatch(string line, BlockingCollection<Func<JToken>> jobs)
+        {
+            var message = Parse(line, out var parseError);
+            if (message == null)
+            {
+                WriteMessage(parseError);
+                return;
+            }
+
+            if (message is JObject notification && notification.Value<string>("method") == "notifications/cancelled")
+            {
+                Cancel(notification["params"]?["requestId"]);
+                return;
+            }
+
+            if (CallsATool(message) == false)
+            {
+                WriteReply(Handle(message));
+                return;
+            }
+
+            jobs.Add(CreateToolJob(message));
+        }
+
+        private Func<JToken> CreateToolJob(JToken message)
+        {
+            var key = message is JObject request && request["id"] != null ? KeyOf(request["id"]) : null;
+            if (key != null)
+            {
+                lock (_callsLock)
+                {
+                    _inFlight.Add(key);
+                }
+            }
+
+            return () =>
+            {
+                if (key == null)
+                {
+                    return Handle(message);
+                }
+
+                if (IsCancelled(key))
+                {
+                    FinishCall(key);
+                    return null;
+                }
+
+                var response = Handle(message);
+
+                return FinishCall(key) ? null : response;
+            };
+        }
+
+        private static bool CallsATool(JToken message)
+        {
+            if (message is JArray batch)
+            {
+                return batch.Any(CallsATool);
+            }
+
+            return message is JObject request && request["id"] != null && request.Value<string>("method") == "tools/call";
+        }
+
+        private void Cancel(JToken requestId)
+        {
+            if (requestId == null)
+            {
+                return;
+            }
+
+            lock (_callsLock)
+            {
+                var key = KeyOf(requestId);
+                if (_inFlight.Contains(key))
+                {
+                    _cancelled.Add(key);
+                }
+            }
+        }
+
+        private bool IsCancelled(string key)
+        {
+            lock (_callsLock)
+            {
+                return _cancelled.Contains(key);
+            }
+        }
+
+        private bool FinishCall(string key)
+        {
+            lock (_callsLock)
+            {
+                _inFlight.Remove(key);
+                return _cancelled.Remove(key);
+            }
+        }
+
+        private static string KeyOf(JToken id)
+        {
+            return id.ToString(Formatting.None);
+        }
+
+        private static JToken Parse(string text, out JObject parseError)
+        {
+            parseError = null;
+
+            try
+            {
+                return JToken.Parse(text);
             }
             catch (JsonException)
             {
-                return ErrorResponse(null, ParseError, "The message is not valid JSON.");
+                parseError = ErrorResponse(null, ParseError, "The message is not valid JSON.");
+                return null;
+            }
+        }
+
+        private JToken Handle(JToken message)
+        {
+            if (message is JArray batch)
+            {
+                return HandleBatch(batch);
             }
 
+            return HandleSingle(message);
+        }
+
+        private JToken HandleBatch(JArray batch)
+        {
+            if (batch.Count == 0)
+            {
+                return ErrorResponse(null, InvalidRequest, "A batch must contain at least one message.");
+            }
+
+            var responses = batch.Select(HandleSingle).Where(response => response != null).ToList();
+            return responses.Count == 0 ? null : new JArray(responses);
+        }
+
+        private JObject HandleSingle(JToken message)
+        {
             var request = message as JObject;
             if (request == null || request["method"]?.Type != JTokenType.String)
             {
@@ -91,7 +248,7 @@ namespace CAIME
                 return null;
             }
 
-            var method = request.Value<string>("method");
+            var method     = request.Value<string>("method");
             var parameters = request["params"] as JObject;
 
             try
@@ -110,6 +267,23 @@ namespace CAIME
             }
 
             return ErrorResponse(id, MethodNotFound, $"Method '{method}' is not supported.");
+        }
+
+        private void WriteReply(JToken response)
+        {
+            if (response != null)
+            {
+                WriteMessage(response);
+            }
+        }
+
+        private void WriteMessage(JToken message)
+        {
+            lock (_outputLock)
+            {
+                _output.WriteLine(message.ToString(Formatting.None));
+                _output.Flush();
+            }
         }
 
         private static bool IsResponse(JToken message)
@@ -155,13 +329,55 @@ namespace CAIME
                 return SuccessResponse(id, ToolResult(error, null, true));
             }
 
-            var output  = Execute(tool, args);
-            var failed  = output.ExitCode != CliConsole.ExitSuccess;
-            var result  = failed
+            var output = Execute(tool, args, ProgressReporter(parameters));
+            var failed = output.ExitCode != CliConsole.ExitSuccess;
+            var result = failed
                 ? ToolResult(output.Diagnostics, output.Text, true)
                 : ToolResult(output.Text, output.Diagnostics, false);
 
+            if (failed == false && args.Contains("--json") && TryParseObject(output.Text, out var structured))
+            {
+                result["structuredContent"] = structured;
+            }
+
             return SuccessResponse(id, result);
+        }
+
+        private Action<string> ProgressReporter(JObject parameters)
+        {
+            var token = parameters["_meta"]?["progressToken"];
+            if (token == null || token.Type == JTokenType.Null)
+            {
+                return null;
+            }
+
+            var step = 0;
+            return line => WriteMessage(new JObject
+            {
+                ["jsonrpc"] = "2.0",
+                ["method"]  = "notifications/progress",
+                ["params"]  = new JObject
+                {
+                    ["progressToken"] = token.DeepClone(),
+                    ["progress"]      = ++step,
+                    ["message"]       = line,
+                },
+            });
+        }
+
+        private static bool TryParseObject(string text, out JObject parsed)
+        {
+            parsed = null;
+
+            try
+            {
+                parsed = JToken.Parse(text) as JObject;
+            }
+            catch (JsonException)
+            {
+            }
+
+            return parsed != null;
         }
 
         private sealed class ToolOutput
@@ -171,12 +387,12 @@ namespace CAIME
             public string Diagnostics;
         }
 
-        private static ToolOutput Execute(McpTool tool, string[] args)
+        private static ToolOutput Execute(McpTool tool, string[] args, Action<string> onLine)
         {
-            var realOut = Console.Out;
-            var realErr = Console.Error;
-            var text    = new StringWriter();
-            var errors  = new StringWriter();
+            var realOut  = Console.Out;
+            var realErr  = Console.Error;
+            var text     = new McpLineWriter(onLine);
+            var errors   = new McpLineWriter(onLine);
             var exitCode = CliConsole.ExitProcessingError;
 
             Console.SetOut(text);
@@ -195,6 +411,8 @@ namespace CAIME
             {
                 Console.SetOut(realOut);
                 Console.SetError(realErr);
+                text.Dispose();
+                errors.Dispose();
             }
 
             return new ToolOutput { ExitCode = exitCode, Text = text.ToString().TrimEnd(), Diagnostics = errors.ToString().TrimEnd() };

@@ -1,10 +1,15 @@
 using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 using CAIME;
 using CAIME.Tests.Helpers;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace CAIME.Tests.Unit
@@ -14,12 +19,14 @@ namespace CAIME.Tests.Unit
     {
         private string _dir;
         private McpServer _server;
+        private StringWriter _output;
 
         [TestInitialize]
         public void Setup()
         {
             _dir    = MapHexHarness.CreateTempDir("caime_mcp");
-            _server = new McpServer(new StringReader(string.Empty), new StringWriter(), McpToolCatalog.Create());
+            _output = new StringWriter { NewLine = "\n" };
+            _server = new McpServer(new StringReader(string.Empty), _output, McpToolCatalog.Create());
         }
 
         [TestCleanup]
@@ -74,7 +81,7 @@ namespace CAIME.Tests.Unit
         [TestMethod]
         public void MalformedJson_IsAParseErrorWithANullId()
         {
-            var response = _server.HandleMessage("{not json");
+            var response = (JObject)_server.HandleMessage("{not json");
 
             Assert.AreEqual(-32700, (int)response["error"]["code"]);
             Assert.AreEqual(JTokenType.Null, response["id"].Type);
@@ -387,6 +394,260 @@ namespace CAIME.Tests.Unit
             Assert.AreEqual("two", (string)JObject.Parse(lines[1])["id"]);
         }
 
+        [TestMethod]
+        public void Batch_AnswersEveryRequestInOneArrayAndSkipsNotifications()
+        {
+            var batch = new JArray(
+                new JObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "ping" },
+                new JObject { ["jsonrpc"] = "2.0", ["method"] = "notifications/initialized" },
+                new JObject { ["jsonrpc"] = "2.0", ["id"] = 2, ["method"] = "ping" });
+
+            var response = (JArray)_server.HandleMessage(batch.ToString(Formatting.None));
+
+            CollectionAssert.AreEqual(new[] { 1, 2 }, response.Select(r => (int)r["id"]).ToArray());
+        }
+
+        [TestMethod]
+        public void Batch_OfOnlyNotifications_GetsNoResponse()
+        {
+            var batch = new JArray(new JObject { ["jsonrpc"] = "2.0", ["method"] = "notifications/initialized" });
+
+            Assert.IsNull(_server.HandleMessage(batch.ToString(Formatting.None)));
+        }
+
+        [TestMethod]
+        public void Batch_ThatIsEmpty_IsAnInvalidRequest()
+        {
+            var response = (JObject)_server.HandleMessage("[]");
+
+            Assert.AreEqual(-32600, (int)response["error"]["code"]);
+        }
+
+        [TestMethod]
+        public void Batch_MayCallTools()
+        {
+            var batch = new JArray(
+                new JObject { ["jsonrpc"] = "2.0", ["id"] = "a", ["method"] = "tools/list" },
+                new JObject
+                {
+                    ["jsonrpc"] = "2.0", ["id"] = "b", ["method"] = "tools/call",
+                    ["params"] = new JObject { ["name"] = "config", ["arguments"] = new JObject { ["positionals"] = new JArray("list") } },
+                });
+
+            var response = (JArray)_server.HandleMessage(batch.ToString(Formatting.None));
+
+            Assert.AreEqual(2, response.Count);
+            StringAssert.Contains((string)response[1]["result"]["content"][0]["text"], "assembly-kit-path");
+        }
+
+        [TestMethod]
+        public void ToolsCall_WithJson_ReturnsTheAnswerAsStructuredContentToo()
+        {
+            MapHexFile.CreateMapHex(_dir, "map", "warhammer3", "test_campaign", 8, 6, 0x14);
+
+            var response = Call("query", new JObject
+            {
+                ["map"]      = Path.Combine(_dir, "map.hex"),
+                ["json"]     = true,
+                ["swatches"] = true,
+                ["layer"]    = new JArray("roads"),
+            });
+
+            Assert.IsFalse((bool)response["result"]["isError"], ResultText(response));
+            Assert.IsNotNull(response["result"]["structuredContent"]["swatches"]["roads"]);
+            Assert.AreEqual(
+                response["result"]["structuredContent"].ToString(Formatting.None),
+                JObject.Parse((string)response["result"]["content"][0]["text"]).ToString(Formatting.None),
+                "The text block must carry the same JSON.");
+        }
+
+        [TestMethod]
+        public void ToolsCall_WithoutJson_HasNoStructuredContent()
+        {
+            var response = Call("config", new JObject { ["positionals"] = new JArray("list") });
+
+            Assert.IsNull(response["result"]["structuredContent"]);
+        }
+
+        [TestMethod]
+        public void ToolsCall_WithAProgressToken_ReportsEachOutputLine()
+        {
+            var request = new JObject
+            {
+                ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/call",
+                ["params"] = new JObject
+                {
+                    ["name"]      = "config",
+                    ["arguments"] = new JObject { ["positionals"] = new JArray("list") },
+                    ["_meta"]     = new JObject { ["progressToken"] = "t1" },
+                },
+            };
+
+            _server.HandleMessage(request.ToString(Formatting.None));
+
+            var notifications = _output.ToString().Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(JObject.Parse).ToList();
+            Assert.IsTrue(notifications.Count > 1, "A listing of settings is many lines.");
+            foreach (var notification in notifications)
+            {
+                Assert.AreEqual("notifications/progress", (string)notification["method"]);
+                Assert.AreEqual("t1", (string)notification["params"]["progressToken"]);
+            }
+
+            CollectionAssert.AreEqual(
+                Enumerable.Range(1, notifications.Count).ToArray(),
+                notifications.Select(n => (int)n["params"]["progress"]).ToArray());
+            Assert.IsTrue(notifications.Any(n => ((string)n["params"]["message"]).Contains("assembly-kit-path")));
+        }
+
+        [TestMethod]
+        public void ToolsCall_WithoutAProgressToken_SendsNoNotifications()
+        {
+            Call("config", new JObject { ["positionals"] = new JArray("list") });
+
+            Assert.AreEqual(string.Empty, _output.ToString());
+        }
+
+        [TestMethod]
+        public void Run_AnswersAPingWhileAToolIsStillRunning()
+        {
+            var started = new ManualResetEventSlim();
+            var release = new ManualResetEventSlim();
+            var input   = new BlockingReader();
+            var output  = new LineQueueWriter();
+            var server  = new McpServer(input, output, new[] { SlowTool(started, release) });
+            var run     = Task.Run(() => server.Run());
+
+            input.Feed(ToolCall(1, "slow"));
+            Assert.IsTrue(started.Wait(5000), "The tool should have started.");
+            input.Feed(Request(2, "ping"));
+
+            Assert.AreEqual(2, (int)output.Take()["id"], "The ping must be answered before the tool finishes.");
+            Assert.IsFalse(release.IsSet);
+
+            release.Set();
+            Assert.AreEqual(1, (int)output.Take()["id"]);
+
+            input.End();
+            Assert.IsTrue(run.Wait(5000), "Run should return once input ends.");
+        }
+
+        [TestMethod]
+        public void Run_ACancelledQueuedCall_NeverRunsAndGetsNoResponse()
+        {
+            var started = new ManualResetEventSlim();
+            var release = new ManualResetEventSlim();
+            var ran     = false;
+            var marker  = new McpTool("marker", "d", new CliOptions(), new Dictionary<string, string>(), new JObject(), a => { ran = true; return 0; });
+            var input   = new BlockingReader();
+            var output  = new LineQueueWriter();
+            var server  = new McpServer(input, output, new[] { SlowTool(started, release), marker });
+            var run     = Task.Run(() => server.Run());
+
+            input.Feed(ToolCall(1, "slow"));
+            Assert.IsTrue(started.Wait(5000));
+            input.Feed(ToolCall(2, "marker"));
+            input.Feed(Cancel(2));
+            input.Feed(Request(3, "ping"));
+            Assert.AreEqual(3, (int)output.Take()["id"]);
+
+            release.Set();
+            Assert.AreEqual(1, (int)output.Take()["id"]);
+
+            input.End();
+            Assert.IsTrue(run.Wait(5000));
+            Assert.IsFalse(ran, "A call cancelled before it started must not run.");
+            Assert.IsNull(output.TryTake(), "A cancelled call must get no response.");
+        }
+
+        [TestMethod]
+        public void Run_ACancelledRunningCall_GetsNoResponse()
+        {
+            var started = new ManualResetEventSlim();
+            var release = new ManualResetEventSlim();
+            var input   = new BlockingReader();
+            var output  = new LineQueueWriter();
+            var server  = new McpServer(input, output, new[] { SlowTool(started, release) });
+            var run     = Task.Run(() => server.Run());
+
+            input.Feed(ToolCall(1, "slow"));
+            Assert.IsTrue(started.Wait(5000));
+            input.Feed(Cancel(1));
+            input.Feed(Request(2, "ping"));
+            Assert.AreEqual(2, (int)output.Take()["id"]);
+
+            release.Set();
+            input.End();
+            Assert.IsTrue(run.Wait(5000));
+            Assert.IsNull(output.TryTake());
+        }
+
+        private static McpTool SlowTool(ManualResetEventSlim started, ManualResetEventSlim release)
+        {
+            return new McpTool("slow", "d", new CliOptions(), new Dictionary<string, string>(), new JObject(), args =>
+            {
+                started.Set();
+                release.Wait(10000);
+                return 0;
+            });
+        }
+
+        private static string Request(int id, string method)
+        {
+            return new JObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method }.ToString(Formatting.None);
+        }
+
+        private static string ToolCall(int id, string tool)
+        {
+            return new JObject
+            {
+                ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = "tools/call",
+                ["params"] = new JObject { ["name"] = tool },
+            }.ToString(Formatting.None);
+        }
+
+        private static string Cancel(int requestId)
+        {
+            return new JObject
+            {
+                ["jsonrpc"] = "2.0", ["method"] = "notifications/cancelled",
+                ["params"] = new JObject { ["requestId"] = requestId },
+            }.ToString(Formatting.None);
+        }
+
+        private sealed class BlockingReader : TextReader
+        {
+            private readonly BlockingCollection<string> _lines = new BlockingCollection<string>();
+
+            public void Feed(string line) => _lines.Add(line);
+
+            public void End() => _lines.CompleteAdding();
+
+            public override string ReadLine()
+            {
+                return _lines.TryTake(out var line, Timeout.Infinite) ? line : null;
+            }
+        }
+
+        private sealed class LineQueueWriter : TextWriter
+        {
+            private readonly BlockingCollection<string> _lines = new BlockingCollection<string>();
+
+            public override System.Text.Encoding Encoding => System.Text.Encoding.UTF8;
+
+            public override void WriteLine(string value) => _lines.Add(value);
+
+            public JObject Take()
+            {
+                Assert.IsTrue(_lines.TryTake(out var line, 5000), "Expected a message from the server.");
+                return JObject.Parse(line);
+            }
+
+            public JObject TryTake()
+            {
+                return _lines.TryTake(out var line, 200) ? JObject.Parse(line) : null;
+            }
+        }
+
         private JObject Send(int id, string method, JObject parameters = null)
         {
             var request = new JObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method };
@@ -395,7 +656,7 @@ namespace CAIME.Tests.Unit
                 request["params"] = parameters;
             }
 
-            return _server.HandleMessage(request.ToString());
+            return (JObject)_server.HandleMessage(request.ToString());
         }
 
         private JObject Call(string tool, JObject arguments)

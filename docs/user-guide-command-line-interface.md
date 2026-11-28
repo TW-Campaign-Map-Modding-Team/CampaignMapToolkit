@@ -650,6 +650,8 @@ A tool's arguments are its command's options without the leading dashes: `--map`
 
 - **One tool call is one command.** Each call opens the map, makes its change and saves it, just like the command line, so a map is never held open between calls. To make many edits in one go, the assistant can write a commands file and call `batch`, which loads and saves the map once.
 - **Tools say what they change.** `query`, `pick` and `validate` are marked read-only. `create`, `batch`, `import-layer` and the painting tools are marked as able to replace existing data, so an MCP client can ask you before running them. Which tools it asks about is up to the client.
+- **Long commands report progress.** When the client asks for it, each line the command prints is sent as a progress message. The server keeps answering other requests while a command runs, but it runs one command at a time. If the client cancels a call that is already running, the command still finishes and only its reply is dropped; a call cancelled before it starts does not run at all.
+- **Answers can be structured.** `query` with `json` set also returns the answer as structured content, in addition to the text.
 - **Failures come back as errors the assistant can read.** A command that exits with `1` or `2` returns the same message you would see in the terminal, marked as an error, so the assistant can correct itself and try again.
 - **Close the editor first.** The same advice applies as for the command line: the editor does not notice changes made behind its back, and saving in the editor would overwrite them.
 - **No window appears.** The server never opens the editor, and prompts that would normally ask you something are not shown.
