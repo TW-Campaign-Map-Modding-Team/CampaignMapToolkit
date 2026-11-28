@@ -129,8 +129,7 @@ namespace CAIME
                 return CliConsole.ExitSuccess;
             }
 
-            var options = new CliOptions().Value(GameOption, "-g").Positionals();
-            if (options.TryParse(args, out var parsed) == false ||
+            if (CreateOptions().TryParse(args, out var parsed) == false ||
                 TryGetGame(parsed, out var game) == false)
             {
                 CliConsole.UsageHint(Name);
@@ -148,6 +147,11 @@ namespace CAIME
             }
 
             return UsageError($"Unknown config action '{action}'. Use list, get or set.");
+        }
+
+        public override CliOptions CreateOptions()
+        {
+            return new CliOptions().Value(GameOption, "-g").Positionals();
         }
 
         private static bool TryGetGame(CliArguments args, out GameTemplate? game)

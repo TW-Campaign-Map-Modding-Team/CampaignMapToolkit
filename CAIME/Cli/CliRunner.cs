@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using CAIME.Validators;
@@ -23,6 +24,8 @@ namespace CAIME
         private const int ExitSuccess         = CliConsole.ExitSuccess;
         private const int ExitUsageError      = CliConsole.ExitUsageError;
         private const int ExitProcessingError = CliConsole.ExitProcessingError;
+
+        private const string McpCommandName = "mcp";
 
         private enum ProcessTask
         {
@@ -86,6 +89,14 @@ namespace CAIME
 
         private static readonly CliCommand[] Commands = CreateCommands();
 
+        internal static IReadOnlyList<CliCommand> AllCommands => Commands;
+
+        internal static IReadOnlyList<KeyValuePair<string, string>> ProcessTaskFlags =>
+            Tasks.Select(t => new KeyValuePair<string, string>(t.Flag, t.Description)).ToList();
+
+        internal static IReadOnlyList<KeyValuePair<string, string>> ValidateTaskFlags =>
+            ValidateTasks.Select(t => new KeyValuePair<string, string>(t.Flag, t.Description)).ToList();
+
         private static CliCommand[] CreateCommands()
         {
             var commands = new List<CliCommand>
@@ -116,6 +127,12 @@ namespace CAIME
         public static int Run(string[] args)
         {
             IsActive = true;
+
+            if (IsServingMcp(args))
+            {
+                return RunMcpServer();
+            }
+
             ConsoleManager.EnsureConsole();
             LoggerViewModel.ConsoleSink = WriteLog;
 
@@ -137,6 +154,31 @@ namespace CAIME
             }
         }
 
+        private static bool IsServingMcp(string[] args)
+        {
+            return args.Length == 1 && string.Equals(args[0], McpCommandName, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static int RunMcpServer()
+        {
+            var input  = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
+            var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
+
+            Console.SetOut(Console.Error);
+            LoggerViewModel.ConsoleSink = WriteLog;
+
+            try
+            {
+                CAIME.Rpfm.RpfmRecoveryJournal.RecoverAll();
+                return new McpServer(input, output, McpToolCatalog.Create()).Run();
+            }
+            catch (Exception ex)
+            {
+                WriteError($"Unexpected error: {ex.Message}");
+                return ExitProcessingError;
+            }
+        }
+
         // -------------------------------------------------------------------
         // Argument parsing & validation
         // -------------------------------------------------------------------
@@ -154,6 +196,11 @@ namespace CAIME
             if (string.Equals(command, "help", StringComparison.OrdinalIgnoreCase))
             {
                 return args.Length > 1 ? Dispatch(new[] { args[1], "--help" }) : Dispatch(new[] { "--help" });
+            }
+
+            if (string.Equals(command, McpCommandName, StringComparison.OrdinalIgnoreCase))
+            {
+                return RunMcpHelp(args.Skip(1).ToArray());
             }
 
             if (string.Equals(command, "process", StringComparison.OrdinalIgnoreCase))
@@ -177,7 +224,20 @@ namespace CAIME
             return ExitUsageError;
         }
 
-        private static int RunProcess(string[] args)
+        private static int RunMcpHelp(string[] args)
+        {
+            if (args.Length > 0 && args.All(CliConsole.IsHelpFlag) == false)
+            {
+                WriteError($"'{McpCommandName}' takes no arguments.");
+                WriteUsageHint();
+                return ExitUsageError;
+            }
+
+            Console.Out.Write(McpServer.HelpText(ExeName()));
+            return ExitSuccess;
+        }
+
+        internal static int RunProcess(string[] args)
         {
             var exitCode = ParseInvocation(args, Tasks, out var mapPath, out var tasksToRun);
             if (exitCode.HasValue)
@@ -210,7 +270,7 @@ namespace CAIME
             }
         }
 
-        private static int RunValidate(string[] args)
+        internal static int RunValidate(string[] args)
         {
             var exitCode = ParseInvocation(args, ValidateTasks, out var mapPath, out var tasksToRun);
             if (exitCode.HasValue)
@@ -443,6 +503,7 @@ namespace CAIME
                 sb.AppendLine($"  {command.Name.PadRight(16)} {command.Summary}");
             }
 
+            sb.AppendLine($"  {McpCommandName.PadRight(16)} Run as a Model Context Protocol (MCP) server over standard input and output.");
             sb.AppendLine($"  {"help".PadRight(16)} Show this help, or 'help <command>' for one command.");
             sb.AppendLine();
             sb.AppendLine("PROCESS AND VALIDATE:");

@@ -37,17 +37,7 @@ namespace CAIME
                 return CliConsole.ExitSuccess;
             }
 
-            var options = new CliOptions()
-                .Value(NameOption, "-n")
-                .Value(GameOption, "-g")
-                .Value(WidthOption)
-                .Value(HeightOption)
-                .Value(TemplateOption, "-t")
-                .Value(OutputOption, "-o")
-                .Flag(ForceOption)
-                .Flag(ListTemplatesOption);
-
-            if (options.TryParse(args, out var parsed) == false)
+            if (CreateOptions().TryParse(args, out var parsed) == false)
             {
                 CliConsole.UsageHint(Name);
                 return CliConsole.ExitUsageError;
@@ -67,6 +57,19 @@ namespace CAIME
             }
 
             return Create(projectManager, request, parsed.Has(ForceOption));
+        }
+
+        public override CliOptions CreateOptions()
+        {
+            return new CliOptions()
+                .Value(NameOption, "-n")
+                .Value(GameOption, "-g")
+                .Value(WidthOption)
+                .Value(HeightOption)
+                .Value(TemplateOption, "-t")
+                .Value(OutputOption, "-o")
+                .Flag(ForceOption)
+                .Flag(ListTemplatesOption);
         }
 
         private sealed class CreateRequest
