@@ -7,21 +7,27 @@ namespace CAIME
 {
     internal sealed class CliOptions
     {
-        private enum OptionKind
+        internal enum OptionKind
         {
             Flag,
             Value,
             List,
         }
 
-        private sealed class OptionSpec
+        internal sealed class OptionSpec
         {
-            public string     Name;
-            public OptionKind Kind;
+            public string       Name;
+            public OptionKind   Kind;
+            public List<string> Aliases = new List<string>();
         }
 
         private readonly Dictionary<string, OptionSpec> _specsByAlias = new Dictionary<string, OptionSpec>(StringComparer.OrdinalIgnoreCase);
+        private readonly List<OptionSpec> _specs = new List<OptionSpec>();
         private int _maxPositionals;
+
+        public IReadOnlyList<OptionSpec> Specs => _specs;
+
+        public int MaxPositionals => _maxPositionals;
 
         public CliOptions Flag(string name, params string[] aliases)
         {
@@ -104,6 +110,8 @@ namespace CAIME
         private CliOptions Declare(string name, OptionKind kind, string[] aliases)
         {
             var spec = new OptionSpec { Name = name, Kind = kind };
+            spec.Aliases.AddRange(aliases);
+            _specs.Add(spec);
 
             foreach (var alias in new[] { name }.Concat(aliases))
             {

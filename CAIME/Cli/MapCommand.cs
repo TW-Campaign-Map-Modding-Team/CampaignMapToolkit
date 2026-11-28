@@ -30,13 +30,7 @@ namespace CAIME
 
             CliConsole.DiagnosticsToStandardError = PrintsDataToStandardOutput;
 
-            var options = new CliOptions().Value(MapOption, "-m");
-            if (ModifiesMap)
-            {
-                options.Value(OutputOption, "-o");
-            }
-
-            DeclareOptions(options);
+            var options = CreateOptions();
 
             if (options.TryParse(args, out var parsed) == false ||
                 CliPaths.TryResolveMapPath(parsed.Value(MapOption), out var mapPath) == false ||
@@ -63,6 +57,18 @@ namespace CAIME
 
                 return SaveIfChanged(session, outputPath);
             }
+        }
+
+        public override CliOptions CreateOptions()
+        {
+            var options = new CliOptions().Value(MapOption, "-m");
+            if (ModifiesMap)
+            {
+                options.Value(OutputOption, "-o");
+            }
+
+            DeclareOptions(options);
+            return options;
         }
 
         public bool TryParseForBatch(IReadOnlyList<string> args, out CliArguments parsed)

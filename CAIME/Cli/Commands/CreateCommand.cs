@@ -37,17 +37,7 @@ namespace CAIME
                 return CliConsole.ExitSuccess;
             }
 
-            var options = new CliOptions()
-                .Value(NameOption, "-n")
-                .Value(GameOption, "-g")
-                .Value(WidthOption)
-                .Value(HeightOption)
-                .Value(TemplateOption, "-t")
-                .Value(OutputOption, "-o")
-                .Flag(ForceOption)
-                .Flag(ListTemplatesOption);
-
-            if (options.TryParse(args, out var parsed) == false)
+            if (CreateOptions().TryParse(args, out var parsed) == false)
             {
                 CliConsole.UsageHint(Name);
                 return CliConsole.ExitUsageError;
@@ -67,6 +57,19 @@ namespace CAIME
             }
 
             return Create(projectManager, request, parsed.Has(ForceOption));
+        }
+
+        public override CliOptions CreateOptions()
+        {
+            return new CliOptions()
+                .Value(NameOption, "-n")
+                .Value(GameOption, "-g")
+                .Value(WidthOption)
+                .Value(HeightOption)
+                .Value(TemplateOption, "-t")
+                .Value(OutputOption, "-o")
+                .Flag(ForceOption)
+                .Flag(ListTemplatesOption);
         }
 
         private sealed class CreateRequest
@@ -276,7 +279,7 @@ namespace CAIME
 
         protected override void DescribeOptions(StringBuilder help)
         {
-            Option(help, "--name, -n <map-name>", "Campaign map name. Also names the project folder.\nRequired. Written the way the editor writes it:\nlower case, spaces become '_', punctuation is dropped.");
+            Option(help, "--name, -n <map-name>", "Campaign map name. Also names the project folder.\nRequired unless --list-templates is used. Written the way the\neditor writes it:\nlower case, spaces become '_', punctuation is dropped.");
             Option(help, "--game, -g <game>", "Game the map is for. Required unless --template is used.\nOne of: " + string.Join(", ", CliNames.AllGames.Select(CliNames.Game)) + ".");
             Option(help, "--width <n>", $"Map width in hexes; must be even. Default {DefaultWidth}.");
             Option(help, "--height <n>", $"Map height in hexes. Default {DefaultHeight}.");

@@ -119,7 +119,7 @@ namespace CAIME
             Option(help, "--all", "Export every layer this map has that can be exported.");
             Option(help, "--format, -f <format>", "image  - a PNG per layer (layer_<name>.png). Default.\n" +
                                                   "binary - a .hex_layer file per layer, for import-layer.\n" +
-                                                  "both   - one of each.");
+                                                  "both   - one of each.\nOne of: image, binary, both.");
         }
 
         protected override void DescribeExamples(StringBuilder help)

@@ -12,6 +12,8 @@ namespace CAIME
 
         public abstract int Run(string[] args);
 
+        public abstract CliOptions CreateOptions();
+
         protected abstract void DescribeOptions(StringBuilder help);
 
         protected virtual void DescribeExamples(StringBuilder help)
@@ -19,6 +21,11 @@ namespace CAIME
         }
 
         public void PrintHelp()
+        {
+            Console.Out.Write(BuildHelp());
+        }
+
+        public string BuildHelp()
         {
             var exe  = CliConsole.ExeName();
             var help = new StringBuilder();
@@ -47,7 +54,7 @@ namespace CAIME
                 }
             }
 
-            Console.Out.Write(help.ToString());
+            return help.ToString();
         }
 
         protected static void Option(StringBuilder help, string option, string description)

@@ -188,7 +188,7 @@ namespace CAIME
             Option(help, "--file, -f <commands-file>", "Text file with one command per line, written as on the\n" +
                                                        "command line but without the executable, --map and\n" +
                                                        "--output. Blank lines and lines starting with '#' are\n" +
-                                                       "skipped. Quote values that contain spaces.");
+                                                       "skipped. Quote values that contain spaces. Required.");
             help.AppendLine();
             help.AppendLine("  Every line is checked before any runs. Lines run in order on the same loaded");
             help.AppendLine("  map; if one fails the batch stops and the map is not saved. Commands allowed:");

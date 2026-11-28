@@ -13,6 +13,7 @@ Most of what you do in the CAIME editor can also be done from a terminal, withou
 - **Query** a map — its name, game, size, layers, swatches, and everything about a single hex.
 - **Change settings** — the same preferences as **Settings > Preferences**.
 - **Batch** many edits into one run.
+- **Serve** all of the above to an AI assistant as an [MCP server](#using-caime-as-an-mcp-server).
 
 The CLI is useful when you want to:
 
@@ -53,6 +54,7 @@ When you launch CAIME with arguments, it runs the requested command in your cons
 - [Querying a Map](#querying-a-map)
 - [Changing Settings](#changing-settings)
 - [Running Many Edits at Once (Batch)](#running-many-edits-at-once-batch)
+- [Using CAIME as an MCP Server](#using-caime-as-an-mcp-server)
 - [Worked Examples](#worked-examples)
 - [Exit Codes](#exit-codes)
 - [Troubleshooting](#troubleshooting)
@@ -601,6 +603,59 @@ CAIME.exe batch -m map.hex --file edits.txt --output map_edited.hex
 - **Lines run in order** on the same loaded map, so a later line sees an earlier line's changes — for example, painting with swatches `fill-swatches` just created.
 - **If a line fails, the batch stops and the map is not saved.** Your map is either fully edited or left exactly as it was.
 - File paths in the commands file are relative to the folder you run CAIME from, not to the commands file.
+
+---
+
+## Using CAIME as an MCP Server
+
+The [Model Context Protocol](https://modelcontextprotocol.io) (MCP) lets an AI assistant call tools in another program. `CAIME.exe mcp` runs CAIME as an MCP server, so an assistant such as Claude can create maps, paint hexes, query layers and process maps for you. Every command in this guide is offered as a tool, and each one does exactly what the same command does in a terminal.
+
+```
+CAIME.exe mcp
+```
+
+The server talks over standard input and output (the `stdio` transport), so you do not run it yourself: you tell your MCP client how to start it. Most clients take a configuration like this:
+
+```json
+{
+  "mcpServers": {
+    "caime": {
+      "command": "C:\\path\\to\\CAIME.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+With Claude Code you can add it with `claude mcp add caime -- "C:\path\to\CAIME.exe" mcp`.
+
+### The tools
+
+| Tool | What it does |
+|---|---|
+| `process`, `validate` | [Process](#processing-a-map) or [validate](#validating-a-map) a map. |
+| `create` | [Create a project](#creating-a-new-project), or list templates. |
+| `paint`, `erase`, `line`, `fill`, `pick` | The [painting tools](#painting). |
+| `fill-swatches` | [Fill swatches from the database](#filling-swatches-from-the-database). |
+| `import-layer`, `export-layer` | [Import and export layers](#importing-and-exporting-layers). |
+| `query` | [Query a map](#querying-a-map). Set `json` for a structured answer. |
+| `config` | [Show or change settings](#changing-settings). |
+| `batch` | [Run many edits at once](#running-many-edits-at-once-batch). |
+
+A tool's arguments are its command's options without the leading dashes: `--map` is `map`, `--hex` is `hex`, `--hexes-file` is `hexes-file`. A switch such as `--json` is `true` or `false`, and an option you can repeat, such as `--hex`, is a list. The `config` tool takes its `list`, `get` and `set` words as `positionals`. The assistant is shown every argument's description when it lists the tools, so you only need to say what you want done, for example:
+
+> Open `C:\maps\my_map\map.hex`, list its region swatches, then paint hexes 120,45 and 121,45 with the swatch `my_region`.
+
+### Good to know
+
+- **One tool call is one command.** Each call opens the map, makes its change and saves it, just like the command line, so a map is never held open between calls. To make many edits in one go, the assistant can write a commands file and call `batch`, which loads and saves the map once.
+- **Tools say what they change.** `query`, `pick` and `validate` are marked read-only. `create`, `batch`, `import-layer` and the painting tools are marked as able to replace existing data, so an MCP client can ask you before running them. Which tools it asks about is up to the client.
+- **Long commands report progress.** When the client asks for it, each line the command prints is sent as a progress message. The server keeps answering other requests while a command runs, but it runs one command at a time. If the client cancels a call that is already running, the command still finishes and only its reply is dropped; a call cancelled before it starts does not run at all.
+- **Answers can be structured.** `query` with `json` set also returns the answer as structured content, in addition to the text.
+- **Failures come back as errors the assistant can read.** A command that exits with `1` or `2` returns the same message you would see in the terminal, marked as an error, so the assistant can correct itself and try again.
+- **Close the editor first.** The same advice applies as for the command line: the editor does not notice changes made behind its back, and saving in the editor would overwrite them.
+- **No window appears.** The server never opens the editor, and prompts that would normally ask you something are not shown.
+- **It uses your settings.** The Assembly Kit path, database source and other [preferences](#changing-settings) are the ones you set in the editor.
 
 ---
 
