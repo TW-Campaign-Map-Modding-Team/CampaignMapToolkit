@@ -279,7 +279,7 @@ namespace CAIME
 
         protected override void DescribeOptions(StringBuilder help)
         {
-            Option(help, "--name, -n <map-name>", "Campaign map name. Also names the project folder.\nRequired. Written the way the editor writes it:\nlower case, spaces become '_', punctuation is dropped.");
+            Option(help, "--name, -n <map-name>", "Campaign map name. Also names the project folder.\nRequired unless --list-templates is used. Written the way the\neditor writes it:\nlower case, spaces become '_', punctuation is dropped.");
             Option(help, "--game, -g <game>", "Game the map is for. Required unless --template is used.\nOne of: " + string.Join(", ", CliNames.AllGames.Select(CliNames.Game)) + ".");
             Option(help, "--width <n>", $"Map width in hexes; must be even. Default {DefaultWidth}.");
             Option(help, "--height <n>", $"Map height in hexes. Default {DefaultHeight}.");

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
 
 namespace CAIME
@@ -10,15 +11,24 @@ namespace CAIME
     {
         private const string PositionalsProperty = "positionals";
 
+        private static readonly Regex RequiredSentence = new Regex(@"(?<![\w])Required\.", RegexOptions.Compiled);
+        private static readonly Regex OneOfList        = new Regex(@"One of:?\s+(?<values>[a-z0-9-]+(?:,\s*[a-z0-9-]+)*)", RegexOptions.Compiled);
+        private static readonly Regex CommandLineDash  = new Regex(@"(?<![\w-])--(?=[a-z])", RegexOptions.Compiled);
+
+        private static readonly string[] LayerOptions = { "layer", "source-layer", "as" };
+        private static readonly string[] GameOptions  = { "game" };
+
         private readonly CliOptions _options;
         private readonly IReadOnlyDictionary<string, string> _optionDescriptions;
         private readonly Func<string[], int> _run;
+        private readonly JObject _annotations;
 
         public McpTool(string name, string description, CliOptions options,
-                       IReadOnlyDictionary<string, string> optionDescriptions, Func<string[], int> run)
+                       IReadOnlyDictionary<string, string> optionDescriptions, JObject annotations, Func<string[], int> run)
         {
             Name                = name;
-            Description         = description;
+            Description         = description.Replace("\r\n", "\n");
+            _annotations        = annotations;
             _options            = options;
             _optionDescriptions = optionDescriptions;
             _run                = run;
@@ -39,6 +49,7 @@ namespace CAIME
                 ["name"]        = Name,
                 ["description"] = Description,
                 ["inputSchema"] = BuildInputSchema(),
+                ["annotations"] = _annotations,
             };
         }
 
@@ -67,10 +78,10 @@ namespace CAIME
                 ["additionalProperties"] = false,
             };
 
-            var mapProperty = PropertyName(MapCommand.MapOption);
-            if (properties.ContainsKey(mapProperty))
+            var required = _options.Specs.Where(IsRequired).Select(PropertyName).ToList();
+            if (required.Count > 0)
             {
-                schema["required"] = new JArray(mapProperty);
+                schema["required"] = new JArray(required);
             }
 
             return schema;
@@ -139,6 +150,7 @@ namespace CAIME
         private JObject BuildProperty(CliOptions.OptionSpec spec)
         {
             var property = new JObject();
+            var allowed  = AllowedValues(spec);
 
             switch (spec.Kind)
             {
@@ -147,15 +159,63 @@ namespace CAIME
                     break;
                 case CliOptions.OptionKind.Value:
                     property["type"] = "string";
+                    if (allowed != null)
+                    {
+                        property["enum"] = new JArray(allowed);
+                    }
+
                     break;
                 default:
+                    var items = new JObject { ["type"] = "string" };
+                    if (allowed != null)
+                    {
+                        items["enum"] = new JArray(allowed);
+                    }
+
                     property["type"]  = "array";
-                    property["items"] = new JObject { ["type"] = "string" };
+                    property["items"] = items;
                     break;
             }
 
-            property["description"] = _optionDescriptions.TryGetValue(spec.Name, out var description) ? description : string.Empty;
+            property["description"] = ForAgents(RawDescription(spec));
             return property;
+        }
+
+        public static string ForAgents(string commandLineText)
+        {
+            return CommandLineDash.Replace(commandLineText, string.Empty);
+        }
+
+        private string RawDescription(CliOptions.OptionSpec spec)
+        {
+            return _optionDescriptions.TryGetValue(spec.Name, out var description) ? description : string.Empty;
+        }
+
+        private bool IsRequired(CliOptions.OptionSpec spec)
+        {
+            return RequiredSentence.IsMatch(RawDescription(spec));
+        }
+
+        private string[] AllowedValues(CliOptions.OptionSpec spec)
+        {
+            if (spec.Kind == CliOptions.OptionKind.Flag)
+            {
+                return null;
+            }
+
+            var listed = OneOfList.Match(RawDescription(spec));
+            if (listed.Success)
+            {
+                return listed.Groups["values"].Value.Split(',').Select(v => v.Trim()).ToArray();
+            }
+
+            var name = PropertyName(spec);
+            if (LayerOptions.Contains(name))
+            {
+                return CliNames.AllLayers.Select(CliNames.Layer).ToArray();
+            }
+
+            return GameOptions.Contains(name) ? CliNames.AllGames.Select(CliNames.Game).ToArray() : null;
         }
 
         private static bool TryReadPositionals(JObject arguments, List<string> built, out string error)

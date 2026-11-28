@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using CAIME;
 using CAIME.Tests.Helpers;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -129,6 +130,101 @@ namespace CAIME.Tests.Unit
             Assert.AreEqual("string", (string)properties["map"]["type"]);
             Assert.AreEqual("boolean", (string)properties["json"]["type"]);
             Assert.AreEqual("array", (string)properties["hex"]["type"]);
+        }
+
+        [TestMethod]
+        public void ToolsList_EveryToolStatesWhetherItChangesAnything()
+        {
+            foreach (var tool in ListTools())
+            {
+                Assert.IsNotNull(tool["annotations"]?["readOnlyHint"], $"{tool["name"]} readOnlyHint");
+                Assert.AreEqual(false, (bool)tool["annotations"]["openWorldHint"], $"{tool["name"]} openWorldHint");
+            }
+        }
+
+        [TestMethod]
+        public void ToolsList_TheToolsThatOnlyReadAreMarkedReadOnly()
+        {
+            var readOnly = ListTools()
+                .Where(t => (bool)t["annotations"]["readOnlyHint"])
+                .Select(t => (string)t["name"])
+                .OrderBy(n => n)
+                .ToArray();
+
+            CollectionAssert.AreEqual(new[] { "pick", "query", "validate" }, readOnly);
+        }
+
+        [TestMethod]
+        public void ToolsList_TheToolsThatCanReplaceDataAreMarkedDestructive()
+        {
+            var destructive = ListTools()
+                .Where(t => (bool)t["annotations"]["readOnlyHint"] == false && (bool)t["annotations"]["destructiveHint"])
+                .Select(t => (string)t["name"])
+                .OrderBy(n => n)
+                .ToArray();
+
+            CollectionAssert.AreEqual(
+                new[] { "batch", "create", "erase", "fill", "import-layer", "line", "paint" },
+                destructive);
+        }
+
+        [TestMethod]
+        public void ToolsList_RequiredArgumentsComeFromTheCommandHelp()
+        {
+            CollectionAssert.AreEqual(new[] { "map", "file" }, RequiredOf("batch"));
+            CollectionAssert.AreEqual(new[] { "map", "layer", "from", "to" }, RequiredOf("line"));
+            CollectionAssert.AreEqual(new[] { "map", "dir" }, RequiredOf("export-layer"));
+            CollectionAssert.AreEqual(new[] { "map" }, RequiredOf("process"));
+            CollectionAssert.AreEqual(new string[0], RequiredOf("create"), "create can also just list templates.");
+            CollectionAssert.AreEqual(new string[0], RequiredOf("config"));
+        }
+
+        [TestMethod]
+        public void ToolsList_ArgumentsThatTakeNamedValuesListThem()
+        {
+            CollectionAssert.AreEqual(new[] { "image", "binary", "both" }, EnumOf("export-layer", "format"));
+            CollectionAssert.Contains(EnumOf("create", "game"), "warhammer3");
+            CollectionAssert.Contains(EnumOf("config", "game"), "warhammer3");
+            CollectionAssert.Contains(EnumOf("paint", "layer"), "regions");
+            CollectionAssert.Contains(EnumOf("fill", "source-layer"), "ground-types");
+            CollectionAssert.Contains(EnumOf("import-layer", "as"), "roads");
+            CollectionAssert.Contains(EnumOf("fill-swatches", "layer"), "areas-of-interest");
+            Assert.IsNull(EnumOf("paint", "swatch"), "Swatch names depend on the map.");
+            Assert.IsNull(EnumOf("query", "game"), "On query, game is a switch, not a game name.");
+        }
+
+        [TestMethod]
+        public void ToolsList_DescriptionsDoNotUseCommandLineSyntax()
+        {
+            foreach (var tool in ListTools())
+            {
+                StringAssert.DoesNotMatch((string)tool["description"], new Regex(@"(^|\s)--[a-z]"), $"{tool["name"]} description");
+                StringAssert.DoesNotMatch((string)tool["description"], new Regex(@"\.exe"), $"{tool["name"]} description");
+
+                foreach (var property in ((JObject)tool["inputSchema"]["properties"]).Properties())
+                {
+                    StringAssert.DoesNotMatch((string)property.Value["description"], new Regex(@"(^|\s)--[a-z]"), $"{tool["name"]}.{property.Name}");
+                }
+            }
+        }
+
+        [TestMethod]
+        public void ToolsList_ConfigDescriptionListsItsSettings()
+        {
+            var description = (string)ListTools().Single(t => (string)t["name"] == "config")["description"];
+
+            StringAssert.Contains(description, "assembly-kit-path");
+            StringAssert.Contains(description, "positionals");
+            StringAssert.Contains(description, "per-game");
+        }
+
+        [TestMethod]
+        public void ToolsList_BatchDescriptionExplainsTheCommandsFile()
+        {
+            var description = (string)ListTools().Single(t => (string)t["name"] == "batch")["description"];
+
+            StringAssert.Contains(description, "Every line is checked before any runs");
+            StringAssert.Contains(description, "paint layer regions");
         }
 
         [TestMethod]
@@ -305,6 +401,19 @@ namespace CAIME.Tests.Unit
         private JObject Call(string tool, JObject arguments)
         {
             return Send(1, "tools/call", new JObject { ["name"] = tool, ["arguments"] = arguments });
+        }
+
+        private string[] RequiredOf(string tool)
+        {
+            var required = ListTools().Single(t => (string)t["name"] == tool)["inputSchema"]["required"];
+            return required == null ? new string[0] : required.Select(t => (string)t).ToArray();
+        }
+
+        private string[] EnumOf(string tool, string argument)
+        {
+            var property = ListTools().Single(t => (string)t["name"] == tool)["inputSchema"]["properties"][argument];
+            var values   = property["enum"] ?? property["items"]?["enum"];
+            return values?.Select(t => (string)t).ToArray();
         }
 
         private JArray ListTools()
