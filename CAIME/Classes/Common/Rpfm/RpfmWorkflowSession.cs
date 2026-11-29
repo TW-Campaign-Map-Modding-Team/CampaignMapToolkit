@@ -10,7 +10,7 @@ namespace CAIME.Rpfm
     /// Reads the database tables a project needs through rpfm_server (see <see cref="RpfmService"/>),
     /// in one server session. Each table is merged from its fragments in the game's packs and in the
     /// project's mod and the mods it depends on (see <see cref="DatabaseTableConverter.MergeFragments"/>);
-    /// a mod wins over the game when they share a fragment name.
+    /// a mod's row replaces the game's row for the same key.
     ///
     /// RPFM finds the game's packs through its install folder, and the mod by name in the game's
     /// data or Workshop folder. The mod is optional: a project with none reads the game alone, and
@@ -76,9 +76,9 @@ namespace CAIME.Rpfm
             // RPFM's own schema and install folder for the game are checked by RpfmService.Open.
         }
 
-        // Reads every fragment of each required table, the mods' first, then the game's: that order
-        // makes a mod win over the game on the same fragment name. A failure reading the game aborts
-        // the workflow; one reading the mods only drops them. Every required table must turn up.
+        // Reads every fragment of each required table, the mods' and the game's. A failure reading
+        // the game aborts the workflow; one reading the mods only drops them. Every required table
+        // must turn up.
         private Dictionary<string, List<TableFragment>> ReadFragments(RpfmService rpfm, IReadOnlyList<string> requiredTables)
         {
             var fragmentsByTable = new Dictionary<string, List<TableFragment>>(StringComparer.OrdinalIgnoreCase);

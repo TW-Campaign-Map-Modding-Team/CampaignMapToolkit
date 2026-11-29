@@ -138,6 +138,12 @@ namespace CAIME
         /// <summary>The campaign masks, the unnamed one first. Only map.hex versions 0x12 and 0x14 store them.</summary>
         public List<CampaignMask>           CampaignMasks           { get; private set; } = new List<CampaignMask> { new CampaignMask(string.Empty) };
 
+        /// <summary>
+        /// The combined region list in the order the file had it when loaded, for the games that
+        /// store one (Pharaoh Dynasties); null for the rest.
+        /// </summary>
+        public IReadOnlyList<string> LoadedCombinedRegions { get; private set; }
+
         public LayerChangedEventHandler     OnLayerChanged;
 
         public MapHexFile()
@@ -221,6 +227,7 @@ namespace CAIME
                     SeaRegions          = this.GetRegionsFromCombinedList(HexType.Sea, regionTypes, combinedRegions);
 
                     CreateRegionIndexRemapTable(combinedRegions);
+                    LoadedCombinedRegions = combinedRegions;
                 }
                 else
                 {

@@ -130,7 +130,7 @@ namespace CAIME.Rpfm
                 }
             }
 
-            return ReadTables(new { pack = _gamePacksKey }, tables, $"{_game}'s packs");
+            return ReadTables(new { pack = _gamePacksKey }, tables, $"{_game}'s packs", isFromMod: false);
         }
 
         /// <summary>
@@ -173,7 +173,7 @@ namespace CAIME.Rpfm
                 throw new InvalidOperationException("Load the mod before reading tables from it.");
             }
 
-            return ReadTables("parent_files", tables, "the mods");
+            return ReadTables("parent_files", tables, "the mods", isFromMod: true);
         }
 
         /// <summary>
@@ -193,7 +193,7 @@ namespace CAIME.Rpfm
 
         // Lists each table's folder, which RPFM filters by prefix itself, so the game's hundreds of
         // thousands of other files are never sent. A table the source does not have lists nothing.
-        private IReadOnlyList<TableFragment> ReadTables(object source, IReadOnlyList<string> tables, string sourceDescription)
+        private IReadOnlyList<TableFragment> ReadTables(object source, IReadOnlyList<string> tables, string sourceDescription, bool isFromMod)
         {
             var fragments = new List<TableFragment>();
 
@@ -203,7 +203,7 @@ namespace CAIME.Rpfm
 
                 foreach (var path in ListFiles(source, $"db/{table}_tables/", operation))
                 {
-                    fragments.Add(ReadFragment(source, path, operation));
+                    fragments.Add(ReadFragment(source, path, operation, isFromMod));
                 }
             }
 
@@ -230,7 +230,7 @@ namespace CAIME.Rpfm
 
         // RPFM decodes a fragment with the table version it was saved with, so its columns can be
         // fewer than the newest version's.
-        private TableFragment ReadFragment(object source, string path, string operation)
+        private TableFragment ReadFragment(object source, string path, string operation, bool isFromMod)
         {
             var (table, fragmentName) = TableFragment.ParsePackedPath(path, operation);
 
@@ -247,7 +247,7 @@ namespace CAIME.Rpfm
 
                 if (page.Rows.Count == 0 || rows.Count >= page.Total)
                 {
-                    return new TableFragment(table, fragmentName, columns, rows);
+                    return new TableFragment(table, fragmentName, columns, rows, isFromMod);
                 }
             }
         }
@@ -362,10 +362,14 @@ namespace CAIME.Rpfm
         public string Table { get; }
 
         /// <summary>
-        /// The fragment's file name inside its pack, e.g. <c>data__</c>. Decides which fragment wins
-        /// when two define the same row, the same way the game decides it.
+        /// The fragment's file name inside its pack, e.g. <c>data__</c>. Decides where a row sits in
+        /// the merged table, and which of two fragments from the same side wins when both define it
+        /// (see <see cref="DatabaseTableConverter.MergeFragments"/>).
         /// </summary>
         public string FragmentName { get; }
+
+        /// <summary>Whether the fragment is from the mods rather than the game's own packs.</summary>
+        public bool IsFromMod { get; }
 
         /// <summary>The fragment's columns, as the table version it was saved with has them.</summary>
         public IReadOnlyList<string> Columns { get; }
@@ -376,12 +380,13 @@ namespace CAIME.Rpfm
         /// </summary>
         public IReadOnlyList<IReadOnlyList<string>> Rows { get; }
 
-        public TableFragment(string table, string fragmentName, IReadOnlyList<string> columns, IReadOnlyList<IReadOnlyList<string>> rows)
+        public TableFragment(string table, string fragmentName, IReadOnlyList<string> columns, IReadOnlyList<IReadOnlyList<string>> rows, bool isFromMod)
         {
             Table = table;
             FragmentName = fragmentName;
             Columns = columns;
             Rows = rows;
+            IsFromMod = isFromMod;
         }
 
         /// <summary>

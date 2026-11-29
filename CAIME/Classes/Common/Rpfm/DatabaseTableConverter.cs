@@ -141,11 +141,12 @@ namespace CAIME.Rpfm
         }
 
         /// <summary>
-        /// Merges every fragment of one table, from any pack, into one XML document, as the game does:
-        /// for rows with the same primary key the fragment whose name sorts first wins, and all other
-        /// rows are kept. Without a primary key the fragments are concatenated. Fragments with the
-        /// same name keep <paramref name="fragments"/>'s order, so callers put the winner first
-        /// (RpfmWorkflowSession puts mods before the game).
+        /// Merges every fragment of one table, from any pack, into one XML document, as the game does.
+        /// Fragments are taken in name order, and a primary key keeps the place where it first appears,
+        /// so one key never yields two records. A mod fragment's row replaces a game fragment's row for
+        /// the same key; between two rows from the same side, the earlier-sorting fragment name wins.
+        /// All other rows are kept. Without a primary key the fragments are concatenated. Fragments with
+        /// the same name keep <paramref name="fragments"/>'s order.
         ///
         /// Every row gets every field of <paramref name="schemaFields"/>, in order: a field an older
         /// fragment lacks gets its default, and "is_sea", which no pack has, comes from
@@ -165,25 +166,30 @@ namespace CAIME.Rpfm
         {
             var ordered = fragments.OrderBy(f => f.FragmentName, StringComparer.OrdinalIgnoreCase).ToList();
 
-            var recordsByKey = new Dictionary<string, XElement>();
+            var recordsByKey = new Dictionary<string, (XElement Record, bool IsFromMod)>();
             var keyOrder = new List<string>();
 
             for (int fragmentIndex = 0; fragmentIndex < ordered.Count; ++fragmentIndex)
             {
+                var fragment = ordered[fragmentIndex];
                 var keyedRecords = ToKeyedRecords(
-                    ordered[fragmentIndex], recordElementName, booleanColumns, colourColumns, primaryKeyColumns, schemaFields, regionIsSeaByKey, rowFilter, fragmentIndex);
+                    fragment, recordElementName, booleanColumns, colourColumns, primaryKeyColumns, schemaFields, regionIsSeaByKey, rowFilter, fragmentIndex);
 
                 foreach (var (key, record) in keyedRecords)
                 {
-                    if (!recordsByKey.ContainsKey(key))
+                    if (!recordsByKey.TryGetValue(key, out var kept))
                     {
                         keyOrder.Add(key);
-                        recordsByKey[key] = record;
+                        recordsByKey[key] = (record, fragment.IsFromMod);
+                    }
+                    else if (fragment.IsFromMod && !kept.IsFromMod)
+                    {
+                        recordsByKey[key] = (record, true);
                     }
                 }
             }
 
-            var records = keyOrder.Select(k => recordsByKey[k]).ToList();
+            var records = keyOrder.Select(k => recordsByKey[k].Record).ToList();
 
             var root = new XElement("dataroot", records);
             return new XDocument(new XDeclaration("1.0", "UTF-8", null), root);
