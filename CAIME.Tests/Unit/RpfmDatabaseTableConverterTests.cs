@@ -128,8 +128,7 @@ namespace CAIME.Tests.Unit
             // Two fragments that happen to share the exact same in-pack fragment name (e.g. two packs
             // both shipping a "!!!mod" fragment for this table) - fragment-name sorting alone cannot
             // break this tie, so MergeFragments must fall back to a stable sort and let whichever
-            // fragment the caller listed first win. RpfmWorkflowSession relies on this: it lists a
-            // mod's fragments before the game's, so a mod wins this tie.
+            // fragment the caller listed first win.
             var fromFirstPack  = Fragment("!!!mod", TestColumns, new[] { "brownlands", "111", "true", "false" });
             var fromSecondPack = Fragment("!!!mod", TestColumns, new[] { "brownlands", "222", "true", "false" });
 
@@ -175,7 +174,7 @@ namespace CAIME.Tests.Unit
         public void ReadRows_ReturnsRowsByColumnName()
         {
             var fragment = new TableFragment("campaign_map_regions", "data__", new[] { "campaign_map", "region" },
-                new[] { new[] { "main_map", "reg_a" }, new[] { "other_map", "reg_b" } });
+                new[] { new[] { "main_map", "reg_a" }, new[] { "other_map", "reg_b" } }, isFromMod: false);
 
             var rows = DatabaseTableConverter.ReadRows(fragment).ToList();
 
@@ -191,7 +190,7 @@ namespace CAIME.Tests.Unit
 
         private static TableFragment Fragment(string fragmentName, string[] columns, params string[][] rows)
         {
-            return new TableFragment("test_table", fragmentName, columns, rows);
+            return new TableFragment("test_table", fragmentName, columns, rows, isFromMod: true);
         }
 
         private static XDocument Merge(TableFragment[] fragments, RowFilter rowFilter)

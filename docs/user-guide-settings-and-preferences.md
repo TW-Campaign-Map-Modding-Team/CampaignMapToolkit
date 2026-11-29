@@ -8,6 +8,8 @@
 
 The Preferences window is CAIME's control panel — the one place where you configure everything about how the application behaves before you start working on your map. Think of it like the "Options" menu in a video game: you visit it once at the start, set everything up the way you like, and then it stays out of your way while you work. The two most important settings here are the **RPFM path**, which CAIME reads your game's database through, and the **Output folder**, where it writes the files the game engine reads.
 
+> **Prefer the command line?** Every setting in this window can also be read and changed with `CAIME.exe config` — see [Changing Settings](user-guide-command-line-interface.md#changing-settings).
+
 ---
 
 ### Table of Contents
@@ -80,7 +82,12 @@ Each required table is **merged** from every source that has a piece of it, the 
 
 Every required table must be found in one of these. If RPFM can't find one, CAIME names the missing table, and the map stays view-only for the session.
 
-When two sources both define a row for the same primary key (e.g. both a mod and the game have an entry for the same region), the conflict is resolved the same way the game resolves it: by the name of the table *fragment* each row came from (e.g. `db/campaign_map_regions_tables/data__` vs. `.../!!!my_mod`) — the earlier-sorting fragment name wins, which is why a `!!!`-prefixed fragment name (a common modding convention) beats the plain `data__` fragment the game and most exports use. This has nothing to do with what the `.pack` file is called or the order mods are listed in — only the fragment's own name inside the pack. If a mod and the game happen to use the *identical* fragment name, the mod wins; if your mod and one of the mods it depends on both have a fragment at the identical path, your mod's copy is the one used.
+When two sources both define a row for the same primary key, the merged table still has that row only once, the same way the game resolves it:
+
+- **A mod and the game** (e.g. your mod's `my_mod_ground_types` fragment redefines a ground type the game's `campaign_ground_types` fragment already has): the mod's values replace the game's. The row is not duplicated, and when the game's fragment name sorts first (as `campaign_ground_types` does before `my_mod_ground_types`) it keeps the game row's place in the table.
+- **Two mod fragments, or two game fragments**: the row from the earlier-sorting *fragment* name wins (e.g. `db/campaign_map_regions_tables/!!!my_mod` before `.../data__`), whatever the `.pack` file is called or the order mods are listed in. If your mod and one of the mods it depends on both have a fragment at the identical path, your mod's copy is the one used.
+
+Each row sits where its key first appears when the fragments are taken in name order.
 
 **Requirements:**
 
