@@ -363,7 +363,12 @@ namespace CAIME
 
         public Project CreateProject(string mapName, uint mapWidth, uint mapHeight, GameTemplate game, string template)
         {
-            var newProjectPath = CreateProjectDirectory(mapName);
+            return CreateProject(ProjectsDir, mapName, mapWidth, mapHeight, game, template, ConfirmProjectOverwrite);
+        }
+
+        public Project CreateProject(string projectsDir, string mapName, uint mapWidth, uint mapHeight, GameTemplate game, string template, Func<bool> canOverwriteExistingProject)
+        {
+            var newProjectPath = CreateProjectDirectory(projectsDir, mapName, canOverwriteExistingProject);
             if (newProjectPath == null)
             {
                 return null;
@@ -385,7 +390,48 @@ namespace CAIME
                     File.Copy(filePath, filePath.Replace(templatePath, newProjectPath), true);
                 }
 
-                return Open($"{newProjectPath}map.hex");
+                var mapHexPath = $"{newProjectPath}map.hex";
+                if (RenameTemplateMap(mapHexPath, mapName) == false)
+                {
+                    return null;
+                }
+
+                return Open(mapHexPath);
+            }
+        }
+
+        private bool RenameTemplateMap(string mapHexPath, string mapName)
+        {
+            var templateProject = new Project();
+            try
+            {
+                if (templateProject.Open(mapHexPath) == false)
+                {
+                    return false;
+                }
+
+                if (templateProject.MapName == mapName)
+                {
+                    return true;
+                }
+
+                var templateMapName = templateProject.MapName;
+                templateProject.MapHexFile.RenameMap(mapName);
+
+                // The database is not read for this, so the regions keep the template's own order.
+                var mapHexFile = templateProject.MapHexFile;
+                if (mapHexFile.Save(templateProject.ProjectPath, templateProject.MapHexFileName, mapHexFile.LoadedCombinedRegions) == false)
+                {
+                    return false;
+                }
+
+                LoggerViewModel.Log($"Campaign map has been renamed from {templateMapName} to {mapName}", LogLevel.Info);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LoggerViewModel.Log($"{mapHexPath} could not be renamed to {mapName}!\n\nReason: {ex.Message}", LogLevel.ErrorMessageBox);
+                return false;
             }
         }
 
@@ -406,6 +452,8 @@ namespace CAIME
                 return null;
             }
 
+            var newProjectPath = GetProjectPath(ProjectsDir, mapName);
+
             try
             {
                 var contents    = MapDataReader.Read(mapDataEsfPath);
@@ -416,8 +464,7 @@ namespace CAIME
                     return null;
                 }
 
-                var newProjectPath = CreateProjectDirectory(mapName);
-                if (newProjectPath == null)
+                if (CreateProjectDirectory(ProjectsDir, mapName, ConfirmProjectOverwrite) == null)
                 {
                     return null;
                 }
@@ -435,18 +482,17 @@ namespace CAIME
 
             LoggerViewModel.Log($"Imported {mapDataEsfPath} as campaign map '{mapName}'. Trade routes and restriction levels are not in map_data.esf and have been left empty.", LogLevel.Info);
 
-            return Open($@"{ProjectsDir}{mapName}\map.hex");
+            return Open($"{newProjectPath}map.hex");
         }
 
-        /// <returns>The new project's folder, or null when the user declines to overwrite an existing one.</returns>
-        private string CreateProjectDirectory(string mapName)
+        /// <returns>The new project's folder, or null when an existing one may not be overwritten.</returns>
+        private static string CreateProjectDirectory(string projectsDir, string mapName, Func<bool> canOverwriteExistingProject)
         {
-            var newProjectPath = $@"{ProjectsDir}{mapName}\";
+            var newProjectPath = GetProjectPath(projectsDir, mapName);
 
             if (Directory.Exists(newProjectPath))
             {
-                var res = MessageBox.Show("Project with the specified name already exists. Overwrite?", "Project name conflict", MessageBoxButton.YesNo);
-                if (res != MessageBoxResult.Yes)
+                if (canOverwriteExistingProject() == false)
                 {
                     return null;
                 }
@@ -457,6 +503,17 @@ namespace CAIME
             Directory.CreateDirectory(newProjectPath);
 
             return newProjectPath;
+        }
+
+        public static string GetProjectPath(string projectsDir, string mapName)
+        {
+            return Path.Combine(projectsDir, mapName) + @"\";
+        }
+
+        private static bool ConfirmProjectOverwrite()
+        {
+            var res = MessageBox.Show("Project with the specified name already exists. Overwrite?", "Project name conflict", MessageBoxButton.YesNo);
+            return res == MessageBoxResult.Yes;
         }
 
         public void Save(SaveParameters saveParams)

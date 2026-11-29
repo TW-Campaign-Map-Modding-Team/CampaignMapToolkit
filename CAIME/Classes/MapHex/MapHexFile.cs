@@ -135,6 +135,12 @@ namespace CAIME
 
         private Dictionary<int, int>        RegionIndexRemapTable;
 
+        /// <summary>
+        /// The combined region list in the order the file had it when loaded, for the games that
+        /// store one (Pharaoh Dynasties); null for the rest.
+        /// </summary>
+        public IReadOnlyList<string> LoadedCombinedRegions { get; private set; }
+
         public List<KeyValuePair<string, uint>> UnknownEntries { get; private set; } = DefaultUnknownEntries();
 
         private int                         unknownTrailingBlockCount = 1;
@@ -227,6 +233,7 @@ namespace CAIME
                     SeaRegions          = this.GetRegionsFromCombinedList(HexType.Sea, regionTypes, combinedRegions);
 
                     CreateRegionIndexRemapTable(combinedRegions);
+                    LoadedCombinedRegions = combinedRegions;
                 }
                 else
                 {
