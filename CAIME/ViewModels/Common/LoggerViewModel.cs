@@ -185,9 +185,8 @@ namespace CAIME
 
             ConsoleSink?.Invoke(msg, level);
 
-#if DEBUG
-            Console.WriteLine(message);
-#endif
+            // The debugger's output, not stdout: the CLI prints data there.
+            System.Diagnostics.Debug.WriteLine(message);
 
             bool showInLogWindow = true;
 #if !DEBUG
