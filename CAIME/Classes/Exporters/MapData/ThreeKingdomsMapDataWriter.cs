@@ -4,7 +4,8 @@ namespace CAIME.Exporters
 {
     /// <summary>
     /// Builds a Three Kingdoms map_data.esf: Warhammer III's (<see cref="Wh3MapDataWriter"/>) with
-    /// Three Kingdoms' layout (FileFormatDefinitions/map_data_esf.md).
+    /// Three Kingdoms' layout (FileFormatDefinitions/map_data_esf.md). Its map.hex loader gives every
+    /// map one empty unnamed mask, so the file always has one empty mask entry.
     /// </summary>
     public static class ThreeKingdomsMapDataWriter
     {

@@ -33,6 +33,13 @@ namespace CAIME.Painters
 
         public bool SetSource(Layer layer)
         {
+            if (layer is CampaignMaskLayer maskLayer)
+            {
+                _currentConditionMatch = (hex, nbr) => maskLayer.IsMasked(hex) == maskLayer.IsMasked(nbr);
+                _sourceLayer = layer;
+                return true;
+            }
+
             if (HexShapes.TryGetFloodFillMatch(layer.Type, out _currentConditionMatch))
             {
                 _sourceLayer = layer;
@@ -206,7 +213,7 @@ namespace CAIME.Painters
             {
                 var hex         = project.MapHexFile.HexData[hexIndex];
                 var oldSwatch   = editorVM.GetSwatchForHex(curLayer.Type, hex)
-                                  ?? EraserToolCommand.CLEAR_SWATCHES[curLayer.Type];
+                                  ?? EraserToolCommand.ClearSwatchFor(curLayer);
 
                 var record = new HexRecord
                 {

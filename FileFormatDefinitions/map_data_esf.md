@@ -16,7 +16,7 @@ An ESF file (see [esf.md](esf.md)). MAP_DATA's version tells the three layouts a
 |---|---|---|---|---|
 | Rome II | v0 | ABCA | Attila's, keeping maxy | per column and a half |
 | Attila, Thrones of Britannia | v0 | ABCA | `AttilaMapDataWriter` | per column and a half |
-| Warhammer | v1 | ABCA | Pharaoh's, once per mask | per column and a half |
+| Warhammer | v1 | ABCA | Pharaoh's | per column and a half |
 | Warhammer II, Troy | v1 | ABCA | Warhammer's | two thirds per column |
 | Pharaoh | v1 | ABCA | `PharaohMapDataWriter` | two thirds per column |
 | Warhammer III | v2 | ABCB | `Wh3MapDataWriter` | two thirds per column |
@@ -57,9 +57,18 @@ interest; packed area references and settlements with building slots, as in Atti
 per-hex runs as a u16 array. A port lists the main slot's hexes after its own, as in Warhammer
 III.
 
-Warhammer's builder writes Pharaoh's file once for each campaign mask the map.hex lists: the
-UI's region list repeats for each mask, and each gets a MASKED_REGIONS_DATA entry under its name.
-The main maps have only the unnamed mask; the mini-campaign maps add `8` and `32`. Each mask also
-has a bitmap of hexes, which the builder makes impassable in that mask's entry. Every vanilla
-bitmap is empty and CAIME discards them, so every entry it writes is a copy of the unnamed one.
-Warhammer II's and Troy's builders write Warhammer's file.
+Warhammer's builder writes Pharaoh's file, and Warhammer II's and Troy's write Warhammer's.
+
+## Campaign masks
+
+map.hex versions 0x12 and 0x14 (Warhammer, Warhammer II, Warhammer III, Troy, Pharaoh) list
+campaign masks, the first one unnamed, each with a bitmap of hexes. The v1 and v2 builders write
+the regions once per mask, in a MASKED_REGIONS_DATA entry under the mask's name, with the mask's
+hexes made impassable before the regions are split into areas, so a masked entry's areas can be
+numbered differently from the unnamed one's. The UI's region list repeats once per mask. Each
+entry holds the mask's runs, (row, first column, end column) per run of masked hexes; a run that
+reaches the row's last bit ends at the row's byte count. A campaign plays on the entry its
+`campaigns.mask` names.
+
+Three Kingdoms' map.hex loader gives every map one empty unnamed mask. Every vanilla bitmap is
+empty; Warhammer's mini-campaign maps add the masks `8` and `32`.

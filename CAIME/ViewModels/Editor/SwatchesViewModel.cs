@@ -248,6 +248,7 @@ namespace CAIME
                 case LayerType.TownSlots:       return swatches.Find(s => ((TownSlotSwatch)s).SlotIndex == hex.TownSlotIndex);
                 case LayerType.TownSprawl:      return swatches.Find(s => ((TownSprawlSwatch)s).Value == hex.IsTownSprawl);
                 case LayerType.Restrictions:    return swatches.Find(s => ((RestrictionSwatch)s).RestrictionLevel == hex.RestrictionLvl);
+                case LayerType.CampaignMasks:   return swatches.Find(s => ((CampaignMaskSwatch)s).Matches(hex));
             }
 
             return null;
@@ -256,6 +257,13 @@ namespace CAIME
         public void ResetIndex()
         {
             SwatchIndex = 0;
+        }
+
+        /// <summary>The campaign masks layer paints with the swatch of the mask it shows.</summary>
+        public void UpdateCampaignMaskSwatches(CampaignMaskLayer layer)
+        {
+            Swatches[LayerType.CampaignMasks] = layer.MaskSwatch == null ? new List<Swatch>() : new List<Swatch> { layer.MaskSwatch };
+            SwatchesCollection[LayerType.CampaignMasks] = new ObservableCollection<Swatch>(Swatches[LayerType.CampaignMasks]);
         }
 
         private void UpdateGroundTypeSwatches(Project project)
