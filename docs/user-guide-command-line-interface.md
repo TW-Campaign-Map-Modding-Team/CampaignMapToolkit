@@ -77,7 +77,7 @@ The CLI uses the same settings as the editor. Make sure the following are in pla
    ```
    {Assembly Kit path}\raw_data\EmpireDesignData\campaign_maps\{your map name}\map.hex
    ```
-   and they require the Assembly Kit application (Tweak.AssemblyKit) to be **closed**. Everything else can work with a `.hex` file in any location.
+   `--dynamic-resources` also requires the Assembly Kit application (Tweak.AssemblyKit) to be **closed**, and `--map-data` requires RPFM as the Database source. Everything else can work with a `.hex` file in any location.
 
 3. **If RPFM is your database source,** every command that opens a map prepares the database tables through RPFM, just as opening a project in the editor does. The RPFM path must be set — see [Database Source](user-guide-settings-and-preferences.md#10-database-source-assembly-kit-or-rpfm).
 

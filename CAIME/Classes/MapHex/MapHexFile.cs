@@ -106,6 +106,12 @@ namespace CAIME
         public int                          MajorFileVersion        { get; private set; }
         public int                          MinorFileVersion        { get; private set; }
 
+        /// <summary>
+        /// When the file was last saved, in Unix seconds (0x12 and later; 0 before). Three
+        /// Kingdoms' map_data.esf records it as MAP_FILE_VALIDATION.
+        /// </summary>
+        public ulong                        Timestamp               { get; private set; }
+
         public string                       GameName                { get; private set; }
         public string                       CampaignMapName         { get; private set; }
 
@@ -144,6 +150,7 @@ namespace CAIME
             isDirty                         = false;
             MajorFileVersion                = 0;
             MinorFileVersion                = 0;
+            Timestamp                       = 0;
         }
 
         private void AppendChecksum(string mapBinPath, string mapHexPath)
@@ -1495,8 +1502,8 @@ namespace CAIME
 
             if (minorVersion >= 0x12)
             {
-                var timestamp = (ulong)DateTime.Now.Subtract(UNIX_BASE).TotalSeconds;
-                bw.Write(timestamp);
+                Timestamp = (ulong)DateTime.Now.Subtract(UNIX_BASE).TotalSeconds;
+                bw.Write(Timestamp);
             }
 
             this.WriteAsciiString(bw, gameName);
@@ -1714,7 +1721,7 @@ namespace CAIME
 
             if (MinorFileVersion >= 0x12)
             {
-                br.ReadUInt64();    // Skip timestamp
+                Timestamp           = br.ReadUInt64();
             }
 
             GameName                = this.ReadAsciiString(br);
@@ -1785,7 +1792,7 @@ namespace CAIME
         // the Assembly Kit's map_data builder copies. Warhammer 3 (0x14) starts it at bit 4, which
         // leaves 5 bits; bit 3 is not part of it, and what it means is unknown. Three Kingdoms (0x13)
         // starts it at bit 3, which leaves 6 bits. The other versions have no Area of Interest.
-        private int AreaOfInterestShift => MinorFileVersion == 0x13 ? 3 : 4;
+        public int AreaOfInterestShift => MinorFileVersion == 0x13 ? 3 : 4;
 
         public int AreaOfInterestIndexBits => 9 - AreaOfInterestShift;
 
@@ -1803,9 +1810,9 @@ namespace CAIME
             byte byteValueOffset10;
             byte byteValueOffset16;
 
-            // Hoisted out of the per-hex loop - comparing the string once instead of
-            // once per hex (~731k times on the largest maps).
-            bool remapPharaohRegions = GameName == "phar";
+            // Only Pharaoh Dynasties' combined region list has a remap table; vanilla Pharaoh
+            // maps (0x12) are also "phar" but list land and sea regions apart.
+            bool remapPharaohRegions = MinorFileVersion == FAKE_DYNASTIES_MINOR_VER;
             var areaOfInterestShift  = this.AreaOfInterestShift;
             var areaOfInterestMask   = (1 << this.AreaOfInterestIndexBits) - 1;
 
@@ -1896,6 +1903,10 @@ namespace CAIME
             }
         }
 
+        // One hex bitmap per campaign mask in UnknownEntries: (width + 7) / 8 bytes a row, bit
+        // column % 8. The map_data builder writes the regions once per mask, and a set bit makes
+        // that hex impassable in its mask's copy (empireutility HEX_MAP_MASK_DATA::apply_mask in
+        // Warhammer III's Assembly Kit). Every vanilla bitmap is empty, and CAIME discards them.
         private void ReadUnknownTrailingBlocks(BinaryReader br)
         {
             unknownTrailingBlockCount = br.ReadInt32();
