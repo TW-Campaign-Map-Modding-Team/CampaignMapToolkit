@@ -65,21 +65,17 @@ When you launch CAIME with arguments, it runs the requested command in your cons
 
 The CLI uses the same settings as the editor. Make sure the following are in place before you rely on it:
 
-1. **The Assembly Kit path must be set for the game you are working on.**
-   Processing needs it, and so does anything that reads the game's database (such as [`fill-swatches`](#filling-swatches-from-the-database)). Set it once in the editor under **Settings > Preferences**, or from the command line with [`config`](#changing-settings):
+1. **The RPFM path must be set.**
+   The CLI reads the project's database through RPFM, exactly as the editor does, and waits for it before running anything. These tasks need it, as their menu items do in the editor: `--map-data`, `--pathfinding` and `--lookup`, and the `--regions`, `--attritions`, `--climates` and `--ground-types` validators. So do [`fill-swatches`](#filling-swatches-from-the-database) and saving an edited map. If the database can't be read, a run that asks for any of them stops before running anything, and names them. Set the path once in the editor under **Settings > Preferences**, or from the command line with [`config`](#changing-settings):
    ```
-   CAIME.exe config set assembly-kit-path="D:\Steam\steamapps\common\Total War WARHAMMER III\assembly_kit" --game warhammer3
+   CAIME.exe config set rpfm-path="C:\Tools\RPFM"
    ```
-   See [Settings & Preferences](user-guide-settings-and-preferences.md) for what this path is.
+   See [Settings & Preferences](user-guide-settings-and-preferences.md#3-database-rpfm-and-output-folder).
 
-2. **For `--map-data` and `--dynamic-resources`, the map must be saved in the required location.**
-   Exactly as in the editor, these two processing tasks require your project to be saved as `map.hex` inside:
-   ```
-   {Assembly Kit path}\raw_data\EmpireDesignData\campaign_maps\{your map name}\map.hex
-   ```
-   `--dynamic-resources` also requires the Assembly Kit application (Tweak.AssemblyKit) to be **closed**, and `--map-data` requires RPFM as the Database source. Everything else can work with a `.hex` file in any location.
+2. **For `process`, an output folder must be set.**
+   The CLI writes where the editor does: the **Output folder** saved under **Settings > Preferences**, or set with `CAIME.exe config set output-folder="<folder>"`. If none is configured, processing stops with a clear error.
 
-3. **If RPFM is your database source,** every command that opens a map prepares the database tables through RPFM, just as opening a project in the editor does. The RPFM path must be set — see [Database Source](user-guide-settings-and-preferences.md#10-database-source-assembly-kit-or-rpfm).
+> **Assembly Kit (legacy):** with no Output folder set, the CLI writes to the game's Assembly Kit `working_data` instead, and with **Assembly Kit Integration** enabled, `--map-data` and `--dynamic-resources` run the Assembly Kit's own builder, as in the editor. See [Annex: The Assembly Kit](user-guide-assembly-kit.md).
 
 > **Tip:** Close the editor before running commands that edit a map you have open in it, or that change settings. The editor does not notice changes made behind its back, and saving in the editor would overwrite them.
 
@@ -137,7 +133,7 @@ CAIME.exe query --map "C:\maps\my_map\map.hex"
 
 Before any work begins, CAIME checks that a path was given, that it ends in `.hex`, and that the file exists. If not, it stops with an error and does nothing.
 
-The map is then loaded exactly as the editor loads it — including its database, if the Assembly Kit path is set for its game. If the database can't be loaded you will see a warning, but commands that don't need it (painting, querying, layer import and export) still work.
+The map is then loaded exactly as the editor loads it — including its database, read through RPFM. If the database can't be read you will see a warning: commands that only read the map (querying, layer export) still work, but an edited map can't be saved without its database.
 
 ### Saving Your Edits
 
@@ -245,8 +241,9 @@ Each task corresponds exactly to one entry in the **Process** menu. See [Process
 
 All outputs are written to the same place as the editor:
 ```
-{Assembly Kit path}\working_data\campaign_maps\{your map name}\
+{output folder}\campaign_maps\{your map name}\
 ```
+or, with no output folder set, `{Assembly Kit path}\working_data\campaign_maps\{your map name}\` (see [Annex: The Assembly Kit](user-guide-assembly-kit.md#3-output-fallback-working_data)).
 
 > **Borders:** in the editor, **Process > Borders data** first opens a window where you choose which kinds of region border to export. The CLI has no such window, so it exports with that window's defaults for the map's game — the same choices you get by opening the window and clicking **Export** straight away.
 
@@ -429,7 +426,7 @@ What is read from the database:
 - **Climates** and **attritions** — every one in the game. (Only land and sea terrain attritions are used, as in the editor.)
 - **Areas of interest** — Warhammer III and Three Kingdoms only, for this campaign map.
 
-`fill-swatches` needs the game's database: the Assembly Kit path must be set for the map's game, or RPFM configured if that is your database source.
+`fill-swatches` needs the game's database, read through RPFM, so the RPFM path must be set.
 
 ```
 CAIME.exe fill-swatches -m map.hex --all --dry-run
@@ -546,28 +543,29 @@ CAIME.exe config set <key>=<value> [<key>=<value> ...] [--game <game>]
 
 | Key | Setting | Values |
 |---|---|---|
-| `assembly-kit-path` | The game's Assembly Kit folder. Per game. | An existing folder |
-| `database-source` | Where database tables come from. | `assembly-kit` or `rpfm` |
-| `rpfm-path` | The RPFM installation folder. | A folder containing a working `rpfm_server.exe` |
+| `rpfm-path` | The RPFM installation folder, which the database is read through. | A folder containing a working `rpfm_server.exe` |
+| `output-folder` | Where processed files go, under `campaign_maps\{your map name}\`. | An existing folder |
 | `hex-spacing` | The gap drawn between hexes in the editor. | `0` to `0.2` |
 | `log-to-file` | Also write the log to a file. | `true` or `false` |
 | `auto-save` | Auto-save open projects. | `true` or `false` |
 | `auto-backup` | Back up open projects periodically. | `true` or `false` |
 | `backups-to-keep` | How many auto-backups to keep per project. | A whole number; `0` keeps them all |
 | `map-data-post-process` | The **Map Data Config Auto-Patch** option. | `true` or `false` |
+| `assembly-kit-path` | The game's Assembly Kit folder (legacy, see [Annex: The Assembly Kit](user-guide-assembly-kit.md)). Per game. | An existing folder |
+| `assembly-kit-integration` | The **Assembly Kit Integration** option. | `true` or `false` |
 
 `true` and `false` can also be written `yes`/`no`, `on`/`off` or `1`/`0`.
 
 - **`list`** shows every setting, with the per-game ones listed for each game. It is what you get from `config` on its own.
 - **`get`** prints settings' values. With a single key it prints the bare value. A per-game key without `--game` lists every game.
-- **`set`** changes one or more settings. Per-game keys need `--game`. All the values are checked first — folders and files must exist, the RPFM folder must contain a working RPFM — and if any is wrong, **nothing** is changed. An empty value (`key=`) clears a path. Switching `database-source` to `rpfm` needs `rpfm-path` set, either already or in the same command.
+- **`set`** changes one or more settings. Per-game keys need `--game`. All the values are checked first — folders and files must exist, the RPFM folder must contain a working RPFM — and if any is wrong, **nothing** is changed. An empty value (`key=`) clears a path.
 
 ```
 CAIME.exe config list
-CAIME.exe config get assembly-kit-path --game warhammer3
-CAIME.exe config set assembly-kit-path="D:\Steam\steamapps\common\Total War WARHAMMER III\assembly_kit" --game warhammer3
+CAIME.exe config get rpfm-path
+CAIME.exe config set rpfm-path="C:\RPFM" output-folder="D:\my_mod\processed"
 CAIME.exe config set auto-save=false auto-backup=false backups-to-keep=5
-CAIME.exe config set rpfm-path="C:\RPFM" database-source=rpfm
+CAIME.exe config set assembly-kit-path="D:\Steam\steamapps\common\Total War WARHAMMER III\assembly_kit" --game warhammer3
 ```
 
 See [Settings & Preferences](user-guide-settings-and-preferences.md) for what each setting does.
@@ -655,7 +653,7 @@ A tool's arguments are its command's options without the leading dashes: `--map`
 - **Failures come back as errors the assistant can read.** A command that exits with `1` or `2` returns the same message you would see in the terminal, marked as an error, so the assistant can correct itself and try again.
 - **Close the editor first.** The same advice applies as for the command line: the editor does not notice changes made behind its back, and saving in the editor would overwrite them.
 - **No window appears.** The server never opens the editor, and prompts that would normally ask you something are not shown.
-- **It uses your settings.** The Assembly Kit path, database source and other [preferences](#changing-settings) are the ones you set in the editor.
+- **It uses your settings.** The RPFM path, output folder and other [preferences](#changing-settings) are the ones you set in the editor.
 
 ---
 
@@ -719,7 +717,7 @@ Every command sets a process exit code so scripts can detect success or failure:
 |---|---|
 | `0` | Success — everything requested was done. |
 | `1` | Invalid arguments — the command was rejected and nothing was changed. This includes a layer, swatch or hex that doesn't exist in the map. |
-| `2` | Processing failure — the map could not be loaded or saved, or a task failed. |
+| `2` | Processing failure — the map could not be loaded or saved, the database a requested task needs could not be read, or a task failed. |
 
 In PowerShell the code is available as `$LASTEXITCODE`; in Command Prompt as `%ERRORLEVEL%`.
 
@@ -727,8 +725,11 @@ In PowerShell the code is available as `$LASTEXITCODE`; in Command Prompt as `%E
 
 ## Troubleshooting
 
-**"No assembly kit path is configured for *\<game\>*."**
-Set the Assembly Kit path for that game, either in the editor under **Settings > Preferences** or with `CAIME.exe config set assembly-kit-path="<folder>" --game <game>`. See [Changing Settings](#changing-settings).
+**"No output folder, and no assembly kit path for *\<game\>*, is configured."**
+The CLI writes to the output folder you saved in the editor. Set an **Output folder** under **Settings > Preferences**, or with `CAIME.exe config set output-folder="<folder>"`. Then re-run the CLI. See [Changing Settings](#changing-settings).
+
+**"The map's database was not read through RPFM, and these tasks need it: ..."**
+The tasks named need the project's database, and it couldn't be read; the messages above it say why. Check the RPFM path with `CAIME.exe config get rpfm-path`, fix what the messages report, and re-run the CLI. Tasks that don't need the database still run on their own.
 
 **"Map file not found" / "The map file must be a .hex file."**
 Check the path after `--map`. It must point to an existing file ending in `.hex`. Wrap paths containing spaces in double quotes.
@@ -746,7 +747,7 @@ Swatch names must match exactly (capitals aside). List the layer's swatches with
 Coordinates start at `0`, so the last column is the width minus one. The message gives the valid range.
 
 **"The *\<game\>* database isn't loaded" (from `fill-swatches`).**
-The Assembly Kit path isn't set for the map's game, or the database tables couldn't be read from it. Look for a warning just after the map was loaded, and check the path with `CAIME.exe config get assembly-kit-path --game <game>`.
+The RPFM path isn't set, or the database tables couldn't be read through RPFM. Look for a warning just after the map was loaded, and check the path with `CAIME.exe config get rpfm-path`.
 
 **"A project already exists at …" (from `create`).**
 CAIME won't overwrite a project unless you ask. Choose another `--name` or `--output` folder, or add `--force` to delete the existing project folder and replace it.
@@ -755,7 +756,7 @@ CAIME won't overwrite a project unless you ask. Choose another `--name` or `--ou
 A `.hex_layer` file can only be imported into a map with the same width and height as the one it was exported from. If you used `--as`, also check you named the layer the file was exported for.
 
 **`--map-data` or `--dynamic-resources` reports a failure.**
-These two tasks have the same strict requirements as in the editor: the project must be saved as `map.hex` under `{Assembly Kit path}\raw_data\EmpireDesignData\campaign_maps\{your map name}\`, the project must have no unsaved changes, and the Assembly Kit application must be closed. See [Processing & Exporting](user-guide-processing-and-exporting.md) for details.
+These two tasks have the same requirements as in the editor: the project must have no unsaved changes, and `--map-data` needs your map's row in `campaign_map_playable_areas`. See [Processing & Exporting](user-guide-processing-and-exporting.md) for details.
 
 **My edits disappeared after I saved in the editor.**
 The editor keeps its own copy of an open map. Close the map in the editor before editing it from the command line, or reload it afterwards with **File > Reload**.

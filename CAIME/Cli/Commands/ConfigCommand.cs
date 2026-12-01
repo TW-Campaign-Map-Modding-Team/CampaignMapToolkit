@@ -39,28 +39,19 @@ namespace CAIME
         {
             new Setting
             {
-                Key         = "assembly-kit-path",
-                Description = "Assembly Kit folder for a game. Needs --game.",
-                IsPerGame   = true,
-                Read        = game => Preferences.GetAssKitPath(game),
-                Normalise   = TryExistingFolder,
-                Write       = (game, value) => Preferences.SetAssKitPath(game, value),
-            },
-            new Setting
-            {
-                Key         = "database-source",
-                Description = "Where database tables come from: assembly-kit or rpfm.",
-                Read        = _ => Preferences.DatabaseSource == DatabaseSource.RPFM ? "rpfm" : "assembly-kit",
-                Normalise   = TryDatabaseSource,
-                Write       = (_, value) => Preferences.DatabaseSource = value == "rpfm" ? DatabaseSource.RPFM : DatabaseSource.AssemblyKit,
-            },
-            new Setting
-            {
                 Key         = "rpfm-path",
-                Description = "RPFM installation folder, for the rpfm database source.",
+                Description = "RPFM installation folder, which the database is read through.",
                 Read        = _ => Preferences.RpfmPath,
                 Normalise   = TryRpfmFolder,
                 Write       = (_, value) => Preferences.RpfmPath = value,
+            },
+            new Setting
+            {
+                Key         = "output-folder",
+                Description = "Folder processed files go to, under campaign_maps\\<map>.",
+                Read        = _ => Preferences.OutputFolder,
+                Normalise   = TryExistingFolder,
+                Write       = (_, value) => Preferences.OutputFolder = value,
             },
             new Setting
             {
@@ -109,6 +100,23 @@ namespace CAIME
                 Read        = _ => FormatBool(Preferences.IsMapDataConfigPostProcessEnabled),
                 Normalise   = TryBool,
                 Write       = (_, value) => Preferences.IsMapDataConfigPostProcessEnabled = value == "true",
+            },
+            new Setting
+            {
+                Key         = "assembly-kit-path",
+                Description = "Assembly Kit folder for a game. Needs --game.",
+                IsPerGame   = true,
+                Read        = game => Preferences.GetAssKitPath(game),
+                Normalise   = TryExistingFolder,
+                Write       = (game, value) => Preferences.SetAssKitPath(game, value),
+            },
+            new Setting
+            {
+                Key         = "assembly-kit-integration",
+                Description = "Run the Assembly Kit's builder for Map Data and\nDynamic Resources: true or false.",
+                Read        = _ => FormatBool(Preferences.IsAssemblyKitIntegrationEnabled),
+                Normalise   = TryBool,
+                Write       = (_, value) => Preferences.IsAssemblyKitIntegrationEnabled = value == "true",
             },
         };
 
@@ -290,15 +298,6 @@ namespace CAIME
                 changes.Add(new Change { Setting = setting, Value = value });
             }
 
-            var switchesToRpfm = changes.Any(c => c.Setting.Key == "database-source" && c.Value == "rpfm");
-            var rpfmPath       = changes.Where(c => c.Setting.Key == "rpfm-path").Select(c => c.Value).DefaultIfEmpty(Preferences.RpfmPath).Last();
-            if (switchesToRpfm && string.IsNullOrEmpty(rpfmPath))
-            {
-                CliConsole.Error("The rpfm database source needs an RPFM installation. Set rpfm-path as well, e.g. " +
-                                 "config set rpfm-path=\"C:\\RPFM\" database-source=rpfm");
-                return false;
-            }
-
             return true;
         }
 
@@ -372,14 +371,6 @@ namespace CAIME
             return RpfmService.ValidateInstallation(value, out var error) || Invalid($"{key}: {error}", out value);
         }
 
-        private static bool TryDatabaseSource(string key, string input, out string value)
-        {
-            var allowed = new[] { "assembly-kit", "rpfm" };
-
-            value = allowed.FirstOrDefault(a => string.Equals(a, input, StringComparison.OrdinalIgnoreCase));
-            return value != null || Invalid($"{key} must be one of: {string.Join(", ", allowed)}.", out value);
-        }
-
         private static bool TryBool(string key, string input, out string value)
         {
             switch (input.ToLowerInvariant())
@@ -435,9 +426,10 @@ namespace CAIME
         protected override void DescribeExamples(StringBuilder help)
         {
             help.AppendLine("list");
-            help.AppendLine("get assembly-kit-path --game warhammer3");
-            help.AppendLine("set assembly-kit-path=\"D:\\Steam\\steamapps\\common\\Total War WARHAMMER III\\assembly_kit\" --game warhammer3");
+            help.AppendLine("get rpfm-path");
+            help.AppendLine("set rpfm-path=\"C:\\RPFM\" output-folder=\"D:\\my_mod\\processed\"");
             help.AppendLine("set auto-save=false auto-backup=false backups-to-keep=5");
+            help.AppendLine("set assembly-kit-path=\"D:\\Steam\\steamapps\\common\\Total War WARHAMMER III\\assembly_kit\" --game warhammer3");
         }
     }
 }

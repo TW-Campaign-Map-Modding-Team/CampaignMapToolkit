@@ -61,6 +61,19 @@ namespace CAIME.Windows
             viewModel.AssKitPath = viewModel.GetAssKitPath((GameTemplate)viewModel.SelectedGameIndex);
         }
 
+        private void BrowseOutputFolder_Click(object sender, RoutedEventArgs e)
+        {
+            using (var dialog = new CommonOpenFileDialog())
+            {
+                dialog.IsFolderPicker = true;
+
+                if (dialog.ShowDialog() == CommonFileDialogResult.Ok)
+                {
+                    viewModel.OutputFolder = dialog.FileName;
+                }
+            }
+        }
+
         private async void BrowseRpfm_Click(object sender, RoutedEventArgs e)
         {
             string folder;
@@ -101,7 +114,7 @@ namespace CAIME.Windows
             {
                 MessageBox.Show(
                     $"The selected folder is not a valid RPFM installation.\n\n{error}\n\n" +
-                    "Pick an RPFM 5.3 or later folder, or switch the database source back to Assembly Kit.",
+                    "Pick an RPFM 5.3 or later folder.",
                     "Invalid RPFM path");
             }
         }

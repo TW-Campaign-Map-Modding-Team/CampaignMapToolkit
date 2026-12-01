@@ -61,10 +61,10 @@ namespace CAIME
             }
 
             var database = session.Project.Database;
-            if (database.DataSet.Tables.Count == 0)
+            if (session.Project.IsDatabaseLoaded == false)
             {
                 CliConsole.Error($"The {session.Project.Game} database isn't loaded, so there is nothing to fill from. " +
-                                 $"Check the Assembly Kit path: config get assembly-kit-path --game {CliNames.Game(session.Project.Game)}");
+                                 "Check the RPFM path: config get rpfm-path");
                 return CliConsole.ExitProcessingError;
             }
 
@@ -206,9 +206,8 @@ namespace CAIME
             Option(help, "--dry-run", "List what would be created without changing the map.");
             help.AppendLine();
             help.AppendLine("  Regions are read for this campaign map only; ground types, climates and");
-            help.AppendLine("  attritions are game-wide. Needs the game's database (the Assembly Kit, or");
-            help.AppendLine("  RPFM when that is the database source). Swatches the map already has are");
-            help.AppendLine("  left alone.");
+            help.AppendLine("  attritions are game-wide. Needs the game's database, read through RPFM.");
+            help.AppendLine("  Swatches the map already has are left alone.");
         }
 
         protected override void DescribeExamples(StringBuilder help)

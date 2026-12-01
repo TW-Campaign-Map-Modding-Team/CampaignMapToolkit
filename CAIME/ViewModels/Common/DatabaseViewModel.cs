@@ -9,9 +9,8 @@ namespace CAIME
 {
     public class DatabaseViewModel : BaseViewModel
     {
-        private string  _asskitPath;
         private string _campaignMapName;
-        private IReadOnlyDictionary<string, XDocument> _preparedTables;
+        private IReadOnlyDictionary<string, Rpfm.RpfmTable> _preparedTables;
 
         public DataSet DataSet { get; private set; }
 
@@ -46,16 +45,11 @@ namespace CAIME
             CachedRegionsToProvinces    = new List<DBRegionToProvince>();
         }
 
-        /// <param name="preparedTables">
-        /// Table data to load in place of the Assembly Kit's own files, as Assembly Kit data XML keyed
-        /// by table name - the RPFM database source's. The Assembly Kit still supplies every table's
-        /// schema.
-        /// </param>
-        public bool Initialise(GameTemplate game, string projectPath, MapHexFile mapHexFile, IReadOnlyDictionary<string, XDocument> preparedTables = null)
+        /// <param name="preparedTables">The tables read through RPFM, with their schemas, keyed by table name.</param>
+        public bool Initialise(GameTemplate game, string projectPath, MapHexFile mapHexFile, IReadOnlyDictionary<string, Rpfm.RpfmTable> preparedTables)
         {
             ShutDown();
 
-            this._asskitPath        = PreferencesViewModel.Instance.GetAssKitPath(game);
             this._campaignMapName   = mapHexFile.CampaignMapName;
             this._preparedTables    = preparedTables;
 
@@ -99,17 +93,15 @@ namespace CAIME
 
         public DataTable LoadTable(string tableName)
         {
-            var table       = new DelayedDataTable(tableName);
-            var schema_path = $@"{_asskitPath}\raw_data\db\TWaD_{tableName}.xml";
-            var table_path  = $@"{_asskitPath}\raw_data\db\{tableName}.xml";
+            var table = new DelayedDataTable(tableName);
 
-            var schema_doc  = XDocument.Load(schema_path);
-            var table_doc   = _preparedTables != null && _preparedTables.TryGetValue(tableName, out var prepared)
-                ? prepared
-                : XDocument.Load(table_path);
+            if (_preparedTables.TryGetValue(tableName, out var prepared) == false)
+            {
+                throw new InvalidOperationException($"The {tableName} table was not read through RPFM.");
+            }
 
-            var schema = new XmlSchema();
-            schema.Load(schema_doc);
+            var schema      = prepared.Schema;
+            var table_doc   = prepared.Rows;
 
             var primaryKey = new List<DataColumn>();
                 
@@ -180,7 +172,7 @@ namespace CAIME
         {
             var tables = new Dictionary<string, DataTable>();
 
-            // The required-table set is centralised so the Assembly Kit and RPFM workflows stay in sync.
+            // The same set the RPFM workflow reads.
             foreach (var tableName in Rpfm.DatabaseTableProvider.GetRequiredTables(game))
             {
                 tables[tableName] = LoadTable(tableName);

@@ -283,12 +283,10 @@
     <Compile Include="Classes\Common\AutoSavesManager.cs" />
     <Compile Include="Classes\Common\HexGridUtility.cs" />
     <Compile Include="Classes\Common\CaimeMetadata.cs" />
-    <Compile Include="Classes\Common\Rpfm\DatabaseSource.cs" />
     <Compile Include="Classes\Common\Rpfm\DatabaseTableConverter.cs" />
     <Compile Include="Classes\Common\Rpfm\DatabaseTableProvider.cs" />
     <Compile Include="Classes\Common\Rpfm\GameMappingProvider.cs" />
     <Compile Include="Classes\Common\Rpfm\MetadataService.cs" />
-    <Compile Include="Classes\Common\Rpfm\RpfmRecoveryJournal.cs" />
     <Compile Include="Classes\Common\Rpfm\RpfmServerClient.cs" />
     <Compile Include="Classes\Common\Rpfm\RpfmService.cs" />
     <Compile Include="Classes\Common\Rpfm\RpfmWorkflowSession.cs" />
@@ -299,6 +297,8 @@
     <Compile Include="Classes\Editor\MapDataEditor\MapDataConfig.cs" />
     <Compile Include="Classes\Editor\Painters\LinePainter.cs" />
     <Compile Include="Classes\Editor\Painters\FloodFillPainter.cs" />
+    <Compile Include="Classes\Exporters\AssemblyKit\AssemblyKitBuilder.cs" />
+    <Compile Include="Classes\Exporters\AssemblyKit\MapDataBuilderTables.cs" />
     <Compile Include="Classes\Exporters\BaselineTilemapExporter.cs" />
     <Compile Include="Classes\Exporters\Borders\SVGBordersExporter.cs" />
     <Compile Include="Classes\Exporters\Borders\SVGRoadExporter.cs" />

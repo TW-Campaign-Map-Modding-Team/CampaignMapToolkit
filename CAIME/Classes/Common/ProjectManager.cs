@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Xml.Linq;
 using CAIME.Exporters;
@@ -103,9 +104,11 @@ namespace CAIME
         public DatabaseViewModel    Database        { get; private set; }
         public ColourTable          ColourTable     { get; private set; }
 
-        // The database tables read through RPFM, as Assembly Kit data XML by table name, when that is
-        // the project's database source; null when it is the Assembly Kit.
-        public IReadOnlyDictionary<string, XDocument> RpfmTables { get; set; }
+        // The database tables read through RPFM, by table name; null until they have been read and
+        // loaded (see LoadDatabase), and for good when no RPFM path is configured.
+        public IReadOnlyDictionary<string, Rpfm.RpfmTable> RpfmTables { get; private set; }
+
+        public bool IsDatabaseLoaded => RpfmTables != null;
 
         public string MapName
         {
@@ -153,12 +156,11 @@ namespace CAIME
             Database    = new DatabaseViewModel();
         }
 
-        /// <param name="onBeforeDatabaseInit">
-        /// Optional hook run once the game is known but before the database is initialised. Returning
-        /// false aborts the open. The RPFM workflow uses this to read the database tables into
-        /// <see cref="RpfmTables"/>.
-        /// </param>
-        public bool Open(string filename, Func<GameTemplate, bool> onBeforeDatabaseInit = null)
+        /// <summary>
+        /// Opens the map, ready to view and edit, without its database: that is read through RPFM
+        /// afterwards (see <see cref="ProjectManager"/>) and handed to <see cref="LoadDatabase"/>.
+        /// </summary>
+        public bool Open(string filename)
         {
             if (MapHexFile.Load(filename) == false)
             {
@@ -173,43 +175,42 @@ namespace CAIME
             MapHexFileName  = Path.GetFileNameWithoutExtension(filename);
             Game            = ProjectManager.GetGameFromName(MapHexFile.GameName, MapHexFile.MinorFileVersion);
 
-            if (onBeforeDatabaseInit != null && onBeforeDatabaseInit(Game) == false)
-            {
-                return false;
-            }
-
-            var asskitPath = PreferencesViewModel.Instance.GetAssKitPath(Game);
-            if (string.IsNullOrEmpty(asskitPath) || Directory.Exists(asskitPath) == false)
-            {
-                LoggerViewModel.Log(
-                    $"No Assembly Kit is configured for {Game}, so database-driven data (ground type names/costs, " +
-                    "region names, campaign data) can't be loaded. Opening the map read-only for this session - set " +
-                    "the Assembly Kit path in Settings > Preferences and reopen the project for full editing.",
-                    LogLevel.Warning);
-            }
-            else
-            {
-                try
-                {
-                    if (Database.Initialise(Game, ProjectPath, MapHexFile, RpfmTables) == false)
-                    {
-                        return false;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    LoggerViewModel.Log(
-                        $"Could not load database tables for {Game} from the configured Assembly Kit ({ex.Message}). " +
-                        "Opening the map read-only for this session.",
-                        LogLevel.Warning);
-                    Database.ShutDown();
-                }
-            }
-
             ColourTable     = new ColourTable(MapHexFile);
             MapHexEditor    = new MapHexEditor(MapHexFile, ColourTable);
 
             return true;
+        }
+
+        /// <summary>
+        /// Loads the database from <paramref name="tables"/>, read through RPFM. Returns false, leaving
+        /// the project without a database, when they can't be loaded or don't fit the map.
+        /// </summary>
+        public bool LoadDatabase(IReadOnlyDictionary<string, Rpfm.RpfmTable> tables)
+        {
+            try
+            {
+                if (Database.Initialise(Game, ProjectPath, MapHexFile, tables))
+                {
+                    RpfmTables = tables;
+                    return true;
+                }
+
+                // Only Pharaoh Dynasties checks the database against the map; the mismatches are logged.
+                LoggerViewModel.Log(
+                    $"The region indices in {Game}'s database don't match the map's (see the log). " +
+                    "The map can't be edited, saved or processed this session.",
+                    LogLevel.ErrorMessageBox);
+            }
+            catch (Exception ex)
+            {
+                LoggerViewModel.Log(
+                    $"Could not load database tables for {Game} ({ex.Message}). " +
+                    "The map can't be edited, saved or processed this session.",
+                    LogLevel.ErrorMessageBox);
+            }
+
+            Database.ShutDown();
+            return false;
         }
 
         public bool Save(SaveParameters.SaveFlags flags, string mapHexName, string savePath, bool clearDirtyFlag = true)
@@ -284,14 +285,12 @@ namespace CAIME
         private readonly object _saveLock = new object();
 
         public ProjectEventHandler  OnOpenProject;
+        public ProjectEventHandler  OnDatabaseLoaded;
         public ProjectEventHandler  OnSaveProject;
         public ProjectEventHandler  OnMapRenamed;
         public RoutedEventHandler   OnCloseProject;
         public RoutedEventHandler   OnMapResized;
         public FilePathEventHandler OnFilePathChanged;
-
-        private string _campaignMapExportPath;
-        private string _campaignMapDebugPath;
 
         public string   RootPath        { get; private set; }
         public string   ProjectsDir     { get; private set; }
@@ -300,6 +299,12 @@ namespace CAIME
         public Project  Project         { get; private set; }
 
         public bool     IsProjectOpen   => Project != null;
+
+        // The open project's database read (see StartReadingDatabase); null when none was started.
+        // Its result says whether the tables were loaded into the project.
+        private Task<bool> _databaseRead;
+
+        public bool     IsReadingDatabase => _databaseRead != null && !_databaseRead.IsCompleted;
 
         public ProjectManager()
         {
@@ -333,7 +338,7 @@ namespace CAIME
         }
 
         /// <summary>
-        /// Folder containing the native tools (MapDataBuilder), split into Debug and Release subfolders.
+        /// Folder containing MapDataBuilder, for Assembly Kit Integration, split into Debug and Release subfolders.
         /// </summary>
         public static string GetToolsPath()
         {
@@ -378,13 +383,9 @@ namespace CAIME
 
             if (template == TEMPLATE_NONE)
             {
-                var project = Project.CreateNew(newProjectPath, game, mapName, mapWidth, mapHeight);
-                if (project.Open($"{newProjectPath}map.hex", g => PrepareRpfmDatabaseIfNeeded(project, g)))
-                {
-                    return project;
-                }
-
-                return null;
+                // Writes the empty map.hex, which is then opened like any other.
+                Project.CreateNew(newProjectPath, game, mapName, mapWidth, mapHeight);
+                return Open($"{newProjectPath}map.hex");
             }
             else
             {
@@ -411,7 +412,7 @@ namespace CAIME
             var templateProject = new Project();
             try
             {
-                if (templateProject.Open(mapHexPath, g => PrepareRpfmDatabaseIfNeeded(templateProject, g)) == false)
+                if (templateProject.Open(mapHexPath) == false)
                 {
                     return false;
                 }
@@ -424,7 +425,9 @@ namespace CAIME
                 var templateMapName = templateProject.MapName;
                 templateProject.MapHexFile.RenameMap(mapName);
 
-                if (templateProject.Save(SaveParameters.SaveFlags.MapHexFile, templateProject.MapHexFileName, templateProject.ProjectPath) == false)
+                // The database is not read for this, so the regions keep the template's own order.
+                var mapHexFile = templateProject.MapHexFile;
+                if (mapHexFile.Save(templateProject.ProjectPath, templateProject.MapHexFileName, mapHexFile.LoadedCombinedRegions) == false)
                 {
                     return false;
                 }
@@ -458,6 +461,19 @@ namespace CAIME
             // Auto-saves and backups write to a side file - the project itself still has
             // unsaved changes, so its dirty flag must survive.
             var clearDirtyFlag = !saveParams.IsAutoSave && !saveParams.IsAutoBackup;
+
+            // No game's map.hex is written without its database. Pharaoh Dynasties' is written in
+            // the database's region order (see Project.Save); the rest follow the same rule.
+            if (!Project.IsDatabaseLoaded && (saveParams.Flags & SaveParameters.SaveFlags.MapHexFile) != 0)
+            {
+                var reason = IsReadingDatabase
+                    ? "until its database has been read through RPFM. Try again in a moment."
+                    : "without its database, which was not read (see the log). Fix that, then reopen the project.";
+
+                LoggerViewModel.Log($"The map can't be saved {reason}",
+                    clearDirtyFlag ? LogLevel.ErrorMessageBox : LogLevel.Warning);
+                return;
+            }
 
             lock (_saveLock)
             {
@@ -505,7 +521,7 @@ namespace CAIME
             try
             {
                 project = new Project();
-                if (project.Open(filename, g => PrepareRpfmDatabaseIfNeeded(project, g)) == false)
+                if (project.Open(filename) == false)
                 {
                     return null;
                 }
@@ -520,28 +536,10 @@ namespace CAIME
                     PreferencesViewModel.Instance.Save();
                 }
 
-                var asskitPath = PreferencesViewModel.Instance.GetAssKitPath(project.Game);
-                if (string.IsNullOrEmpty(asskitPath))
-                {
-                    // Without an assembly kit path the export target is unknown - building a path
-                    // from an empty string would be rooted and create junk directories at the
-                    // drive root. Exporters re-check the path before running.
-                    _campaignMapExportPath = null;
-                    _campaignMapDebugPath  = null;
-                    LoggerViewModel.Log($"No assembly kit path is configured for {project.Game}. " +
-                                        "Exports are unavailable until it is set in Settings > Preferences.", LogLevel.Warning);
-                }
-                else
-                {
-                    _campaignMapExportPath = $"{asskitPath}\\working_data\\campaign_maps\\{project.MapName}\\";
-                    Directory.CreateDirectory(_campaignMapExportPath);
-
-                    _campaignMapDebugPath = $"{_campaignMapExportPath}debug\\";
-                    Directory.CreateDirectory(_campaignMapDebugPath);
-                }
-
                 var projectLoadedArgs = new ProjectEventArgs(project);
                 OnOpenProject?.Invoke(this, projectLoadedArgs);
+
+                StartReadingDatabase(project);
 
                 return project;
             }
@@ -566,47 +564,50 @@ namespace CAIME
         public void CloseProject()
         {
             Project = null;
+            _databaseRead = null;
 
             OnCloseProject?.Invoke(this, new RoutedEventArgs());
         }
 
         /// <summary>
-        /// When the active database source is RPFM, reads the required database tables from the
-        /// game's own packs, layering the project's mod over them when one is recorded, into
-        /// <see cref="Project.RpfmTables"/>. Returns false to abort opening. For the Assembly Kit
-        /// source this is a no-op returning true.
+        /// Blocks until the open project's database read has ended, and returns whether its database
+        /// was loaded: false when the read failed, or when there was nothing to read. For the CLI
+        /// only: on the UI thread this deadlocks, since the read ends by loading the tables there.
         /// </summary>
-        private bool PrepareRpfmDatabaseIfNeeded(Project project, GameTemplate game)
+        public bool WaitForDatabase()
         {
-            // Every RPFM failure ends with the way out: the Assembly Kit source needs none of it.
-            const string UseAssemblyKitInstead =
-                "To open the project from the Assembly Kit's database instead, set Database source to Assembly Kit in Settings > Preferences.";
+            return _databaseRead != null && _databaseRead.Result;
+        }
 
-            var prefs = PreferencesViewModel.Instance;
-            if (prefs.DatabaseSource != DatabaseSource.RPFM)
-            {
-                return true;
-            }
+        /// <summary>
+        /// Starts reading the required database tables through RPFM, from the game's own packs with
+        /// the project's mod layered over them when one is recorded. Starting the RPFM server and
+        /// reading the packs takes a while, so the read runs in the background: the map can be viewed
+        /// and edited meanwhile, and only the steps that need the database wait for it. Once read, the
+        /// tables are loaded into <paramref name="project"/> on the UI thread and
+        /// <see cref="OnDatabaseLoaded"/> is raised. Without an RPFM path nothing is read, and the
+        /// project stays without a database.
+        /// </summary>
+        private void StartReadingDatabase(Project project)
+        {
+            _databaseRead = null;
 
-            if (!Rpfm.GameMappingProvider.IsSupported(game))
-            {
-                LoggerViewModel.Log($"The RPFM database source workflow does not support {game}. {UseAssemblyKitInstead}", LogLevel.ErrorMessageBox);
-                return false;
-            }
-
-            var assemblyKitPath = prefs.GetAssKitPath(game);
-            if (string.IsNullOrEmpty(assemblyKitPath))
-            {
-                LoggerViewModel.Log($"No assembly kit path is configured for {game}. Set it in Settings > Preferences.", LogLevel.ErrorMessageBox);
-                return false;
-            }
-
-            var rpfmFolder = prefs.RpfmPath;
+            var rpfmFolder = PreferencesViewModel.Instance.RpfmPath;
             if (string.IsNullOrEmpty(rpfmFolder))
             {
-                LoggerViewModel.Log("The database source is set to RPFM but no RPFM installation path is configured. Set it in Settings > Preferences. " +
-                    UseAssemblyKitInstead, LogLevel.ErrorMessageBox);
-                return false;
+                LoggerViewModel.Log(
+                    $"No RPFM path is configured, so {project.Game}'s database (ground type names/costs, region names, " +
+                    "campaign data) can't be read, and the map can't be edited, saved or processed this session - set the " +
+                    "RPFM path in Settings > Preferences and reopen the project.",
+                    LogLevel.ErrorMessageBox);
+                return;
+            }
+
+            if (!Rpfm.GameMappingProvider.IsSupported(project.Game))
+            {
+                LoggerViewModel.Log($"CAIME cannot read {project.Game}'s database through RPFM.", LogLevel.ErrorMessageBox);
+                _databaseRead = Task.FromResult(false);
+                return;
             }
 
             // The mod is optional and per-project: if the metadata simply doesn't record one (a new
@@ -615,19 +616,59 @@ namespace CAIME
             // it's set deliberately via Settings > RPFM Workflow when wanted.
             var modPackName = Rpfm.MetadataService.GetModPackName(project.ProjectPath);
 
-            try
-            {
-                var session = new Rpfm.RpfmWorkflowSession(game, assemblyKitPath, rpfmFolder, modPackName, project.MapHexFile);
-                project.RpfmTables = session.Prepare();
+            // Built here rather than in the background: it takes the map's land and sea regions as
+            // they are now, before the first edit.
+            var session = new Rpfm.RpfmWorkflowSession(project.Game, rpfmFolder, modPackName, project.MapHexFile);
 
-                LoggerViewModel.Log("RPFM database tables read successfully.", LogLevel.Info);
-                return true;
-            }
-            catch (Exception ex)
+            // Null in the CLI, which has no UI thread: there the tables are loaded on the reading thread.
+            var dispatcher = Application.Current?.Dispatcher;
+
+            LoggerViewModel.Log("Reading the database through RPFM. Editing, saving and processing are unavailable until it has been read.", LogLevel.Info);
+
+            _databaseRead = Task.Run(() =>
             {
-                LoggerViewModel.Log($"Reading the database through RPFM failed: {ex.Message}\n\n{UseAssemblyKitInstead}", LogLevel.ErrorMessageBox);
+                IReadOnlyDictionary<string, Rpfm.RpfmTable> tables = null;
+                Exception failure = null;
+
+                try
+                {
+                    tables = session.Prepare();
+                }
+                catch (Exception ex)
+                {
+                    failure = ex;
+                }
+
+                return dispatcher == null
+                    ? FinishReadingDatabase(project, tables, failure)
+                    : dispatcher.Invoke(() => FinishReadingDatabase(project, tables, failure));
+            });
+        }
+
+        private bool FinishReadingDatabase(Project project, IReadOnlyDictionary<string, Rpfm.RpfmTable> tables, Exception failure)
+        {
+            // Closed, or replaced by another project, while its tables were read.
+            if (Project != project)
+            {
                 return false;
             }
+
+            if (failure != null)
+            {
+                LoggerViewModel.Log($"Reading the database through RPFM failed: {failure.Message}\n\n" +
+                    "The map can't be edited, saved or processed this session. Fix that, then reopen the project.",
+                    LogLevel.ErrorMessageBox);
+                return false;
+            }
+
+            if (!project.LoadDatabase(tables))
+            {
+                return false;
+            }
+
+            LoggerViewModel.Log("RPFM database tables read successfully. Editing, saving and processing are now available.", LogLevel.Info);
+            OnDatabaseLoaded?.Invoke(this, new ProjectEventArgs(project));
+            return true;
         }
 
         public void Backup(string backupPath, string backupName)
@@ -671,26 +712,43 @@ namespace CAIME
 
         #region Exporters
 
-        private bool EnsureExportPathAvailable()
+        /// <summary>
+        /// The folder the open project's processed files go to (see
+        /// <see cref="PreferencesViewModel.GetCampaignMapOutputPath"/>), created; null, after telling
+        /// the user, when no output folder or Assembly Kit is set.
+        /// </summary>
+        private string GetOutputPath()
         {
-            if (string.IsNullOrEmpty(_campaignMapExportPath))
+            var outputPath = PreferencesViewModel.Instance.GetCampaignMapOutputPath(Project.Game, Project.MapName);
+            if (outputPath == null)
             {
-                LoggerViewModel.Log($"Cannot export - no assembly kit path is configured for {Project.Game}. " +
-                                    "Set it in Settings > Preferences and reopen the project.", LogLevel.ErrorMessageBox);
-                return false;
+                LoggerViewModel.Log($"Cannot export - no output folder, and no assembly kit path for {Project.Game}, is configured. " +
+                                    "Set one in Settings > Preferences.", LogLevel.ErrorMessageBox);
+                return null;
             }
 
-            return true;
+            Directory.CreateDirectory(outputPath);
+            return outputPath;
         }
 
         public bool ExportProcessedPathfindingData()
         {
-            return EnsureExportPathAvailable() && PathfindingExporter.Export(Project, _campaignMapExportPath, _campaignMapDebugPath);
+            var outputPath = GetOutputPath();
+            if (outputPath == null)
+            {
+                return false;
+            }
+
+            // Only pathfinding writes debug files.
+            var debugPath = $"{outputPath}debug\\";
+            Directory.CreateDirectory(debugPath);
+            return PathfindingExporter.Export(Project, outputPath, debugPath);
         }
 
         public bool ExportProcessedBordersData()
         {
-            return EnsureExportPathAvailable() && BordersExporter.Export(Project, _campaignMapExportPath);
+            var outputPath = GetOutputPath();
+            return outputPath != null && BordersExporter.Export(Project, outputPath);
         }
 
         public bool ExportSVGBorders()
@@ -705,79 +763,61 @@ namespace CAIME
 
         public bool ExportProcessedTradeRoutesData()
         {
-            return EnsureExportPathAvailable() && TradeRoutesProcessor.Export(Project, _campaignMapExportPath);
+            var outputPath = GetOutputPath();
+            return outputPath != null && TradeRoutesProcessor.Export(Project, outputPath);
         }
 
         /// <summary>
-        /// Checks the preconditions the two Assembly Kit processing steps share: an open, saved
-        /// project and a configured Assembly Kit. On success <paramref name="expectedPath"/> is the
-        /// directory the project must live in for the Assembly Kit to find it.
+        /// The output folder for the two steps that build from the saved map.hex, map_data.esf and
+        /// dynamic_resources.esf: null, after telling the user, unless a project is open and saved.
         /// </summary>
-        private bool EnsureProjectReadyForProcessing(out string expectedPath)
+        private string GetOutputPathForSavedProject()
         {
-            expectedPath = null;
-
             if (Project == null)
             {
                 LoggerViewModel.Log("No project is open.", LogLevel.ErrorMessageBox);
-                return false;
+                return null;
             }
 
             if (Project.HasUnsavedChanges)
             {
                 LoggerViewModel.Log("Please, save the project before trying to process it.", LogLevel.ErrorMessageBox);
-                return false;
+                return null;
             }
 
-            var asskitPath = PreferencesViewModel.Instance.GetAssKitPath(Project.Game);
-            if (string.IsNullOrEmpty(asskitPath))
-            {
-                LoggerViewModel.Log($"Cannot process - no assembly kit path is configured for {Project.Game}. " +
-                                    "Set it in Settings > Preferences and reopen the project.", LogLevel.ErrorMessageBox);
-                return false;
-            }
-
-            expectedPath = $"{asskitPath}\\raw_data\\EmpireDesignData\\campaign_maps\\{Project.MapName}\\";
-            return true;
+            return GetOutputPath();
         }
 
         public bool ProcessMapDataEsf()
         {
-            if (EnsureProjectReadyForProcessing(out string expectedPath) == false)
+            var outputPath = GetOutputPathForSavedProject();
+            if (outputPath == null)
             {
                 return false;
             }
 
-            if (string.Equals(expectedPath, Project.ProjectPath) == false)
-            {
-                LoggerViewModel.Log($"Map Data Process denied - the project has to be named map.hex and located in {expectedPath}.\n" +
-                                    $"Current project name is {Project.MapHexFileName}.hex, located in {Project.ProjectPath}", LogLevel.ErrorMessageBox);
-                return false;
-            }
-
-            return ProcessMapData.Process(Project);
+            return PreferencesViewModel.Instance.IsAssemblyKitIntegrationEnabled
+                ? AssemblyKitBuilder.BuildMapData(Project, ToolsPath, outputPath)
+                : ProcessMapData.Process(Project, outputPath);
         }
 
         public bool ProcessDynamicResourcesEsf()
         {
-            if (EnsureProjectReadyForProcessing(out string expectedPath) == false)
+            var outputPath = GetOutputPathForSavedProject();
+            if (outputPath == null)
             {
                 return false;
             }
 
-            if (string.Equals(expectedPath, Project.ProjectPath) == false)
-            {
-                LoggerViewModel.Log($"Dynamic Resources Process denied - the project has to be named map.hex and located in {expectedPath}.\n" +
-                                    $"Current project name is {Project.MapHexFileName}.hex, located in {Project.ProjectPath}", LogLevel.ErrorMessageBox);
-                return false;
-            }
-
-            return ProcessDynamicResources.Process(Project, ToolsPath);
+            return PreferencesViewModel.Instance.IsAssemblyKitIntegrationEnabled
+                ? AssemblyKitBuilder.BuildDynamicResources(Project, ToolsPath, outputPath)
+                : ProcessDynamicResources.Process(Project, outputPath);
         }
 
         public bool GenerateLookupImage()
         {
-            return EnsureExportPathAvailable() && LookupImageExporter.Export(Project, _campaignMapExportPath);
+            var outputPath = GetOutputPath();
+            return outputPath != null && LookupImageExporter.Export(Project, outputPath);
         }
 
         public bool GenerateBaselineTilemap()

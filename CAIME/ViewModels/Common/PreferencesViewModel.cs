@@ -118,16 +118,16 @@ namespace CAIME
             }
         }
 
-        private DatabaseSource databaseSource;
-        public DatabaseSource DatabaseSource
+        // Assembly Kit Integration: Map Data and Dynamic Resources run the Assembly Kit's own builder
+        // instead of CAIME's writers.
+        private bool bAssemblyKitIntegration;
+        public bool IsAssemblyKitIntegrationEnabled
         {
-            get => databaseSource;
+            get => bAssemblyKitIntegration;
             set
             {
-                databaseSource = value;
-                OnPropertyChanged(nameof(DatabaseSource));
-                OnPropertyChanged(nameof(IsRpfmSource));
-                OnPropertyChanged(nameof(RpfmSettingsVisibility));
+                bAssemblyKitIntegration = value;
+                OnPropertyChanged(nameof(IsAssemblyKitIntegrationEnabled));
             }
         }
 
@@ -166,9 +166,18 @@ namespace CAIME
             return true;
         }
 
-        public bool IsRpfmSource => DatabaseSource == DatabaseSource.RPFM;
-
-        public Visibility RpfmSettingsVisibility => IsRpfmSource ? Visibility.Visible : Visibility.Collapsed;
+        // Where processed files go, laid out as in a pack (campaign_maps/<map>/); null for the
+        // Assembly Kit's working_data.
+        private string outputFolder;
+        public string OutputFolder
+        {
+            get => outputFolder;
+            set
+            {
+                outputFolder = string.IsNullOrWhiteSpace(value) ? null : value;
+                OnPropertyChanged(nameof(OutputFolder));
+            }
+        }
 
         #endregion
 
@@ -181,12 +190,6 @@ namespace CAIME
         // re-applies that override every time the window opens while a project is still open, so an
         // open project always wins over whatever was last browsed to manually.
         public int SelectedGameIndex { get; set; }
-
-        public DatabaseSource[] DatabaseSources { get; } =
-        {
-            DatabaseSource.AssemblyKit,
-            DatabaseSource.RPFM,
-        };
         #endregion
 
         public event RoutedEventHandler OnPreferencesChanged;
@@ -211,35 +214,32 @@ namespace CAIME
 
         public bool OnApply()
         {
-            if (AssKitPath == null)
+            if (AssKitPath == null && OutputFolder == null)
             {
-                var msg = "Please, provide a path to the assembly_kit folder!";
+                var msg = "Please, provide an output folder or a path to the assembly_kit folder! Processed files go to the " +
+                          "output folder, or to the Assembly Kit's working_data when none is set.";
                 LoggerViewModel.Log(msg, LogLevel.Warning);
-                MessageBox.Show(msg, "Missing Aseembly Kit path");
+                MessageBox.Show(msg, "Missing output folder");
                 return false;
             }
 
-            if (DatabaseSource == DatabaseSource.RPFM)
+            if (string.IsNullOrWhiteSpace(RpfmPath))
             {
-                if (string.IsNullOrWhiteSpace(RpfmPath))
-                {
-                    var msg = "The database source is set to RPFM, but no RPFM installation path is provided. " +
-                              "Please provide one, or switch the database source back to Assembly Kit.";
-                    LoggerViewModel.Log(msg, LogLevel.Warning);
-                    MessageBox.Show(msg, "Missing RPFM path");
-                    return false;
-                }
+                var msg = "Please, provide a path to the RPFM folder! CAIME reads the database through RPFM.";
+                LoggerViewModel.Log(msg, LogLevel.Warning);
+                MessageBox.Show(msg, "Missing RPFM path");
+                return false;
+            }
 
-                // Never store an invalid RPFM installation path.
-                if (!ValidateRpfmPath(RpfmPath, out var rpfmError))
-                {
-                    RpfmPath = null;
-                    var msg = $"The provided RPFM installation path is not valid and was not saved.\n\n{rpfmError}\n\n" +
-                              "Point it at an RPFM 5.3 or later folder, or switch the database source back to Assembly Kit.";
-                    LoggerViewModel.Log(msg, LogLevel.Warning);
-                    MessageBox.Show(msg, "Invalid RPFM path");
-                    return false;
-                }
+            // Never store an invalid RPFM installation path.
+            if (!ValidateRpfmPath(RpfmPath, out var rpfmError))
+            {
+                RpfmPath = null;
+                var msg = $"The provided RPFM installation path is not valid and was not saved.\n\n{rpfmError}\n\n" +
+                          "Point it at an RPFM 5.3 or later folder.";
+                LoggerViewModel.Log(msg, LogLevel.Warning);
+                MessageBox.Show(msg, "Invalid RPFM path");
+                return false;
             }
 
             Save();
@@ -271,8 +271,9 @@ namespace CAIME
             json[nameof(IsAutoBackup)] = IsAutoBackup;
             json[nameof(AutoBackupsToKeep)] = AutoBackupsToKeep;
             json[nameof(IsMapDataConfigPostProcessEnabled)] = IsMapDataConfigPostProcessEnabled;
-            json[nameof(DatabaseSource)] = DatabaseSource.ToString();
+            json[nameof(IsAssemblyKitIntegrationEnabled)] = IsAssemblyKitIntegrationEnabled;
             json[nameof(RpfmPath)] = RpfmPath ?? "";
+            json[nameof(OutputFolder)] = OutputFolder ?? "";
             json[nameof(SelectedGameIndex)] = SelectedGameIndex;
 
             var assKitPaths = new JObject();
@@ -344,10 +345,9 @@ namespace CAIME
                     IsMapDataConfigPostProcessEnabled = postProcess;
                 }
 
-                if (json.TryGetValue(nameof(DatabaseSource), out var dbSourceToken) &&
-                    Enum.TryParse(dbSourceToken.ToString(), out DatabaseSource dbSource))
+                if (json.TryGetValue(nameof(IsAssemblyKitIntegrationEnabled), out var akIntegrationToken) && bool.TryParse(akIntegrationToken.ToString(), out bool akIntegration))
                 {
-                    DatabaseSource = dbSource;
+                    IsAssemblyKitIntegrationEnabled = akIntegration;
                 }
 
                 if (json.TryGetValue(nameof(RpfmPath), out var rpfmPathToken))
@@ -355,6 +355,11 @@ namespace CAIME
                     string rpfmPathValue = rpfmPathToken.ToString();
                     RpfmPath = string.IsNullOrEmpty(rpfmPathValue) ? null : rpfmPathValue;
                     validRpfmPath = RpfmPath;
+                }
+
+                if (json.TryGetValue(nameof(OutputFolder), out var outputFolderToken))
+                {
+                    OutputFolder = outputFolderToken.ToString();
                 }
 
                 if (json.TryGetValue(nameof(SelectedGameIndex), out var selectedGameToken) &&
@@ -413,6 +418,22 @@ namespace CAIME
             return asskitDirs[(int)game];
         }
 
+        /// <summary>
+        /// The folder a campaign map's processed files are written to:
+        /// <c>&lt;output folder&gt;\campaign_maps\&lt;map&gt;\</c>, or, with no output folder set, the
+        /// game's Assembly Kit <c>working_data\campaign_maps\&lt;map&gt;\</c>. Null when neither is set.
+        /// </summary>
+        public string GetCampaignMapOutputPath(GameTemplate game, string mapName)
+        {
+            if (OutputFolder != null)
+            {
+                return Path.Combine(OutputFolder, "campaign_maps", mapName) + "\\";
+            }
+
+            var asskitPath = GetAssKitPath(game);
+            return string.IsNullOrEmpty(asskitPath) ? null : Path.Combine(asskitPath, "working_data", "campaign_maps", mapName) + "\\";
+        }
+
         public IReadOnlyList<LayerType> GetLayerOrder(GameTemplate game)
         {
             return layerOrders.TryGetValue(game, out var order) ? order : null;
@@ -439,8 +460,9 @@ namespace CAIME
             IsAutoSave                          = true;
             IsAutoBackup                        = true;
             IsMapDataConfigPostProcessEnabled   = false;
-            DatabaseSource                      = DatabaseSource.AssemblyKit;
+            IsAssemblyKitIntegrationEnabled     = false;
             RpfmPath                            = null;
+            OutputFolder                        = null;
         }
     }
 }
