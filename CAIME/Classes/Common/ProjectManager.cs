@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Xml.Linq;
+using CAIME.Classes.Importers;
 using CAIME.Exporters;
 using CAIME.TradeNetwork;
 using Microsoft.WindowsAPICodePack.Dialogs;
@@ -367,19 +368,11 @@ namespace CAIME
 
         public Project CreateProject(string projectsDir, string mapName, uint mapWidth, uint mapHeight, GameTemplate game, string template, Func<bool> canOverwriteExistingProject)
         {
-            var newProjectPath = GetProjectPath(projectsDir, mapName);
-
-            if (Directory.Exists(newProjectPath))
+            var newProjectPath = CreateProjectDirectory(projectsDir, mapName, canOverwriteExistingProject);
+            if (newProjectPath == null)
             {
-                if (canOverwriteExistingProject() == false)
-                {
-                    return null;
-                }
-
-                Directory.Delete(newProjectPath, true);
+                return null;
             }
-
-            Directory.CreateDirectory(newProjectPath);
 
             if (template == TEMPLATE_NONE)
             {
@@ -440,6 +433,76 @@ namespace CAIME
                 LoggerViewModel.Log($"{mapHexPath} could not be renamed to {mapName}!\n\nReason: {ex.Message}", LogLevel.ErrorMessageBox);
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Creates a project from any game's map_data.esf by rebuilding the map.hex it was built
+        /// from. The map is named after the folder the file is in, which for a file taken from a
+        /// pack's campaign_maps folder is the campaign map's name. Several games share each of
+        /// the older layouts, so <paramref name="chooseGame"/> picks one of them, or returns null
+        /// to cancel; it is not asked when the file fits only one game.
+        /// </summary>
+        public Project ImportMapData(string mapDataEsfPath, Func<GameTemplate[], GameTemplate?> chooseGame)
+        {
+            var mapName = StringHelper.NameFixup(Path.GetFileName(Path.GetDirectoryName(Path.GetFullPath(mapDataEsfPath))));
+            if (string.IsNullOrEmpty(mapName))
+            {
+                // An empty name would make the Projects folder itself the project folder.
+                LoggerViewModel.Log($"{mapDataEsfPath} is not in a folder to name the map after. Put it in a folder named after the campaign map and import it again.", LogLevel.ErrorMessageBox);
+                return null;
+            }
+
+            var newProjectPath = GetProjectPath(ProjectsDir, mapName);
+
+            try
+            {
+                var contents    = MapDataReader.Read(mapDataEsfPath);
+                var games       = MapDataReader.Games(contents);
+                var game        = games.Length == 1 ? games[0] : chooseGame(games);
+                if (game == null)
+                {
+                    return null;
+                }
+
+                if (CreateProjectDirectory(ProjectsDir, mapName, ConfirmProjectOverwrite) == null)
+                {
+                    return null;
+                }
+
+                var mapHexFile = MapHexFile.CreateMapHex(newProjectPath, "map", GetGameNameFromGame(game.Value), mapName, contents.Width, contents.Height, GetMapHexVersion(game.Value));
+                MapDataImporter.Import(contents, mapHexFile);
+                mapHexFile.Save(newProjectPath, "map");
+            }
+            catch (Exception ex)
+            {
+                LoggerViewModel.Log($"EXCEPTION: {ex}", LogLevel.Debug);
+                LoggerViewModel.Log($"{mapDataEsfPath} could not be imported.\n\nReason: {ex.Message}", LogLevel.ErrorMessageBox);
+                return null;
+            }
+
+            LoggerViewModel.Log($"Imported {mapDataEsfPath} as campaign map '{mapName}'. Trade routes and restriction levels are not in map_data.esf and have been left empty.", LogLevel.Info);
+
+            return Open($"{newProjectPath}map.hex");
+        }
+
+        /// <returns>The new project's folder, or null when an existing one may not be overwritten.</returns>
+        private static string CreateProjectDirectory(string projectsDir, string mapName, Func<bool> canOverwriteExistingProject)
+        {
+            var newProjectPath = GetProjectPath(projectsDir, mapName);
+
+            if (Directory.Exists(newProjectPath))
+            {
+                if (canOverwriteExistingProject() == false)
+                {
+                    return null;
+                }
+
+                Directory.Delete(newProjectPath, true);
+            }
+
+            Directory.CreateDirectory(newProjectPath);
+
+            return newProjectPath;
         }
 
         public static string GetProjectPath(string projectsDir, string mapName)

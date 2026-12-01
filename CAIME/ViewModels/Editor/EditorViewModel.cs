@@ -391,6 +391,28 @@ namespace CAIME
             }
         }
 
+        public void ImportMapData()
+        {
+            var dialog = new OpenFileDialog()
+            {
+                Title  = "Import a map_data.esf",
+                Filter = "map_data.esf|map_data.esf"
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                if (ProjectManager.IsProjectOpen)
+                {
+                    ProjectManager.CloseProject();
+                }
+
+                ProjectManager.ImportMapData(dialog.FileName, games => ChooseGameWindow.Ask(
+                    Application.Current.MainWindow,
+                    $"{dialog.FileName} is laid out as these games lay out map_data.esf. Which game is it from?",
+                    games));
+            }
+        }
+
         public void ReloadProject()
         {
             if (ProjectManager.IsProjectOpen)
