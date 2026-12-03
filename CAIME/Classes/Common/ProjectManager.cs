@@ -214,6 +214,13 @@ namespace CAIME
             return false;
         }
 
+        /// <summary>Leaves the project without a database until <see cref="LoadDatabase"/> is called again.</summary>
+        public void UnloadDatabase()
+        {
+            RpfmTables = null;
+            Database.ShutDown();
+        }
+
         public bool Save(SaveParameters.SaveFlags flags, string mapHexName, string savePath, bool clearDirtyFlag = true)
         {
             if ((flags & SaveParameters.SaveFlags.MapHexFile) != 0)
@@ -287,6 +294,7 @@ namespace CAIME
 
         public ProjectEventHandler  OnOpenProject;
         public ProjectEventHandler  OnDatabaseLoaded;
+        public ProjectEventHandler  OnDatabaseUnloaded;
         public ProjectEventHandler  OnSaveProject;
         public ProjectEventHandler  OnMapRenamed;
         public RoutedEventHandler   OnCloseProject;
@@ -304,6 +312,9 @@ namespace CAIME
         // The open project's database read (see StartReadingDatabase); null when none was started.
         // Its result says whether the tables were loaded into the project.
         private Task<bool> _databaseRead;
+
+        // Counts the database reads started, so a read that a newer one replaced is not loaded.
+        private int _databaseReadsStarted;
 
         public bool     IsReadingDatabase => _databaseRead != null && !_databaseRead.IsCompleted;
 
@@ -643,6 +654,23 @@ namespace CAIME
         }
 
         /// <summary>
+        /// Reads the open project's database again, for when what it is read from has changed, such
+        /// as the project's mod. The current database is unloaded first, so editing, saving and
+        /// processing wait for the new one, as they do when the project opens.
+        /// </summary>
+        public void ReloadDatabase()
+        {
+            if (Project == null)
+            {
+                return;
+            }
+
+            Project.UnloadDatabase();
+            OnDatabaseUnloaded?.Invoke(this, new ProjectEventArgs(Project));
+            StartReadingDatabase(Project);
+        }
+
+        /// <summary>
         /// Starts reading the required database tables through RPFM, from the game's own packs with
         /// the project's mod layered over them when one is recorded. Starting the RPFM server and
         /// reading the packs takes a while, so the read runs in the background: the map can be viewed
@@ -654,14 +682,15 @@ namespace CAIME
         private void StartReadingDatabase(Project project)
         {
             _databaseRead = null;
+            var readNumber = ++_databaseReadsStarted;
 
             var rpfmFolder = PreferencesViewModel.Instance.RpfmPath;
             if (string.IsNullOrEmpty(rpfmFolder))
             {
                 LoggerViewModel.Log(
                     $"No RPFM path is configured, so {project.Game}'s database (ground type names/costs, region names, " +
-                    "campaign data) can't be read, and the map can't be edited, saved or processed this session - set the " +
-                    "RPFM path in Settings > Preferences and reopen the project.",
+                    "campaign data) can't be read, and the map can't be edited, saved or processed until it is - set the " +
+                    "RPFM path in Settings > Preferences.",
                     LogLevel.ErrorMessageBox);
                 return;
             }
@@ -680,7 +709,7 @@ namespace CAIME
             var modPackName = Rpfm.MetadataService.GetModPackName(project.ProjectPath);
 
             // Built here rather than in the background: it takes the map's land and sea regions as
-            // they are now, before the first edit.
+            // they are when the read starts, not while they are being edited.
             var session = new Rpfm.RpfmWorkflowSession(project.Game, rpfmFolder, modPackName, project.MapHexFile);
 
             // Null in the CLI, which has no UI thread: there the tables are loaded on the reading thread.
@@ -703,15 +732,15 @@ namespace CAIME
                 }
 
                 return dispatcher == null
-                    ? FinishReadingDatabase(project, tables, failure)
-                    : dispatcher.Invoke(() => FinishReadingDatabase(project, tables, failure));
+                    ? FinishReadingDatabase(project, readNumber, tables, failure)
+                    : dispatcher.Invoke(() => FinishReadingDatabase(project, readNumber, tables, failure));
             });
         }
 
-        private bool FinishReadingDatabase(Project project, IReadOnlyDictionary<string, Rpfm.RpfmTable> tables, Exception failure)
+        private bool FinishReadingDatabase(Project project, int readNumber, IReadOnlyDictionary<string, Rpfm.RpfmTable> tables, Exception failure)
         {
-            // Closed, or replaced by another project, while its tables were read.
-            if (Project != project)
+            // Closed, replaced by another project, or read again while its tables were read.
+            if (Project != project || readNumber != _databaseReadsStarted)
             {
                 return false;
             }

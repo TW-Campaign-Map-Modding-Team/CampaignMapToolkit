@@ -64,6 +64,7 @@ namespace CAIME
         public ViewportViewModel                ViewportViewModel;
 
         private float                           cachedHexSpacing;
+        private string                          cachedRpfmPath;
 
         public UndoRedoManager                  UndoRedoManager { get; private set; }
         public ProjectManager                   ProjectManager  { get; private set; }
@@ -100,6 +101,7 @@ namespace CAIME
             BrushSize                                                       = 1;
             _preferencesViewModel                                           = preferencesViewModel;
             cachedHexSpacing                                                = preferencesViewModel.HexSpacing;
+            cachedRpfmPath                                                  = preferencesViewModel.RpfmPath;
 
             UndoRedoManager                                                 = new UndoRedoManager();
             ProjectManager                                                  = new ProjectManager();
@@ -146,6 +148,7 @@ namespace CAIME
 
             ProjectManager.OnOpenProject                                    += OnProjectOpened;
             ProjectManager.OnDatabaseLoaded                                 += OnDatabaseLoaded;
+            ProjectManager.OnDatabaseUnloaded                               += OnDatabaseUnloaded;
             ProjectManager.OnCloseProject                                   += OnProjectClosed;
             ProjectManager.OnSaveProject                                    += OnProjectSaved;
             ProjectManager.OnFilePathChanged                                += OnProjectPathChanged;
@@ -807,6 +810,11 @@ namespace CAIME
             AppStateContext.Instance.SetProject(e.Project);
         }
 
+        private void OnDatabaseUnloaded(object sender, ProjectEventArgs e)
+        {
+            AppStateContext.Instance.SetProject(e.Project);
+        }
+
         private void OnProjectClosed(object sender, RoutedEventArgs e)
         {
             this.UnloadProject();
@@ -835,6 +843,12 @@ namespace CAIME
             {
                 cachedHexSpacing = _preferencesViewModel.HexSpacing;
                 ResetGrid();
+            }
+
+            if (!string.Equals(_preferencesViewModel.RpfmPath, cachedRpfmPath, StringComparison.OrdinalIgnoreCase))
+            {
+                cachedRpfmPath = _preferencesViewModel.RpfmPath;
+                ProjectManager.ReloadDatabase();
             }
         }
 

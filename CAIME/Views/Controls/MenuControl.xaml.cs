@@ -294,6 +294,11 @@ namespace CAIME
             };
 
             packWindow.ShowDialog();
+
+            if (packWindow.ModPackNameChanged)
+            {
+                _projectManager.ReloadDatabase();
+            }
         }
 
         private void ValidateGroundTypes_Click(object sender, RoutedEventArgs e)
