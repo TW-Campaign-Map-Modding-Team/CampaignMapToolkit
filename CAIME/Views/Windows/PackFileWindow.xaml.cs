@@ -15,13 +15,20 @@ namespace CAIME.Windows
     public partial class PackFileWindow : Window
     {
         private readonly string _projectPath;
+        private readonly string _savedModPackName;
+
+        /// <summary>
+        /// Whether Save stored a different mod than the project had, so its database must be read again.
+        /// </summary>
+        public bool ModPackNameChanged { get; private set; }
 
         public PackFileWindow(string projectPath)
         {
             InitializeComponent();
 
             _projectPath = projectPath;
-            modNameBox.Text = MetadataService.GetModPackName(projectPath) ?? string.Empty;
+            _savedModPackName = MetadataService.GetModPackName(projectPath);
+            modNameBox.Text = _savedModPackName ?? string.Empty;
         }
 
         private void Browse_Click(object sender, RoutedEventArgs e)
@@ -44,6 +51,7 @@ namespace CAIME.Windows
             {
                 var modPackName = MetadataService.NormalizeModPackName(modNameBox.Text);
                 MetadataService.SetModPackName(_projectPath, modPackName);
+                ModPackNameChanged = !string.Equals(modPackName, _savedModPackName, StringComparison.Ordinal);
                 LoggerViewModel.Log(modPackName == null
                     ? "RPFM mod cleared from project metadata."
                     : $"RPFM mod saved to project metadata ({modPackName}).", LogLevel.Info);

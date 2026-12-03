@@ -29,7 +29,7 @@
                    TextWrapping="Wrap"
                    Margin="0 0 0 10"
                    Foreground="White"
-                   Text="The mod containing THIS campaign's own data - its region list, campaign definition, and anything else it overrides - by .pack file name. RPFM finds it in the game's data folder, or failing that its Steam Workshop folder, so there is no path to keep up to date. Stored alongside the campaign in caime_metadata.json next to map.hex." />
+                   Text="The mod containing THIS campaign's own data - its region list, campaign definition, and anything else it overrides - by .pack file name. RPFM finds it in the game's data folder, or failing that its Steam Workshop folder, so there is no path to keep up to date. Stored alongside the campaign in caime_metadata.json next to map.hex. Saving a different mod reads the database again at once." />
 
         <TextBlock Grid.Row="1"
                    MaxWidth="700"
