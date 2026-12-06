@@ -114,6 +114,11 @@ namespace CAIME
 
         public bool RenameClimate(string oldName, string newName)
         {
+            if (IsNameTaken("climate", oldName, newName, MapHexFile.Climates))
+            {
+                return false;
+            }
+
             var climateIndex = (sbyte)MapHexFile.Climates.IndexOf(oldName);
             if (climateIndex != Hex.INVALID_CLIMATE_INDEX)
             {
@@ -140,6 +145,10 @@ namespace CAIME
             }
 
             var oldName = MapHexFile.Climates[climateIndex];
+            if (IsNameTaken("climate", oldName, newName, MapHexFile.Climates))
+            {
+                return false;
+            }
 
             MapHexFile.Climates[climateIndex] = newName;
 

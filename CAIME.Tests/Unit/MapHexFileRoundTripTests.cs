@@ -468,6 +468,55 @@ namespace CAIME.Tests.Unit
             Assert.AreEqual(30,  reloaded.HexData.Length, "Hex data length");
         }
 
+        // Renaming a region onto the name of another region still on the map would leave one key
+        // twice. It is refused, whether the other region is land or sea, and nothing changes.
+        [DataTestMethod]
+        [DataRow("warhammer3", 0x14, "land_b")]
+        [DataRow("warhammer3", 0x14, "sea_a")]
+        [DataRow("phar",       0x14, "land_b")]
+        [DataRow("phar",       0x14, "sea_a")]
+        public void RenameRegion_OntoAnotherRegionsName_IsRefused(string game, int version, string takenName)
+        {
+            var map = CreateAndLoad(version, game, 4, 4);
+            map.LandRegions.AddRange(new[] { "land_a", "land_b" });
+            map.SeaRegions.Add("sea_a");
+
+            var editor = new MapHexEditor(map, null);
+            Assert.IsFalse(editor.RenameRegion("land_a", takenName), "The rename was not refused.");
+
+            CollectionAssert.AreEqual(new List<string> { "land_a", "land_b" }, map.LandRegions, "Land regions");
+            CollectionAssert.AreEqual(new List<string> { "sea_a" },            map.SeaRegions,  "Sea regions");
+        }
+
+        // Renaming a ground type, climate or attrition onto a name the map already has is refused
+        // too; renaming an entry to its own name is not.
+        [TestMethod]
+        public void RenameOtherEntries_OntoATakenName_IsRefused()
+        {
+            var map = CreateAndLoad(0x14, "warhammer3", 4, 4);
+            map.LandGroundTypes.Clear();
+            map.LandGroundTypes.AddRange(new[] { "forest", "plain" });
+            map.SeaGroundTypes.Clear();
+            map.SeaGroundTypes.Add("ocean");
+            map.Climates.Clear();
+            map.Climates.AddRange(new[] { "cold", "hot" });
+            map.Attritions.Clear();
+            map.Attritions.AddRange(new[] { "desert", "snow" });
+
+            var editor = new MapHexEditor(map, null);
+
+            Assert.IsFalse(editor.RenameGroundType("forest", "plain"), "Ground type onto a land ground type");
+            Assert.IsFalse(editor.RenameGroundType("forest", "ocean"), "Ground type onto a sea ground type");
+            Assert.IsFalse(editor.RenameClimate("cold", "hot"),        "Climate");
+            Assert.IsFalse(editor.RenameAttrition("desert", "snow"),   "Attrition");
+
+            CollectionAssert.AreEqual(new List<string> { "forest", "plain" }, map.LandGroundTypes, "Land ground types");
+            CollectionAssert.AreEqual(new List<string> { "cold", "hot" },     map.Climates,        "Climates");
+            CollectionAssert.AreEqual(new List<string> { "desert", "snow" },  map.Attritions,      "Attritions");
+
+            Assert.IsTrue(editor.RenameClimate("cold", "cold"), "Renaming an entry to its own name");
+        }
+
         private MapHexFile CreateAndLoad(int minorVersion, string gameName, uint width, uint height)
         {
             MapHexFile.CreateMapHex(_dir, "map", gameName, "test_campaign", width, height, minorVersion);
