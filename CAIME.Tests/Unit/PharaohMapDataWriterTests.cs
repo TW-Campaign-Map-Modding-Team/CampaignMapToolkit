@@ -68,5 +68,47 @@ namespace CAIME.Tests.Unit
 
             comparison.AssertSame(MapDataEsfComparison.FindRepoFile("TestData", "campaign_maps", "phar_main", "map_data.esf"), written);
         }
+
+        // A Dynasties map.hex stores one combined region list that mixes land and sea regions.
+        // map_data.esf numbers regions in that order, as CA's phar_combi does (its 408 regions
+        // byte for byte, see MapDataWriterIntegrationTests), not land first as the editor holds them.
+        [TestMethod]
+        public void Model_DynastiesMap_NumbersRegionsInTheSavedOrder()
+        {
+            MapHexFile.CreateMapHex(_dir, "map", "phar", "dynasties_campaign", 4, 4, 0x14);
+
+            var map = Load();
+            map.LandRegions.Add("land_a");
+            map.SeaRegions.Add("sea_a");
+            foreach (var hex in map.HexData)
+            {
+                hex.RegionId = 0;           // land_a
+            }
+
+            map.HexData[1].RegionId = 1;    // sea_a
+            Assert.IsTrue(map.Save(_dir, "map"), "Save returned false.");
+
+            // Added after the save, so it goes after sea_a in the combined list.
+            map = Load();
+            int landB = new MapHexEditor(map, null).CreateNewRegion("land_b", false);
+            map.HexData[2].RegionId = landB;
+            CollectionAssert.AreEqual(new[] { "land_a", "land_b" }, map.LandRegions, "Precondition: the editor holds land first.");
+
+            var model = new MapDataModel(map, new MapDataTheatre { Index = THEATRE_INDEX, MaxX = 100f });
+
+            CollectionAssert.AreEqual(new[] { "land_a", "sea_a", "land_b" }, model.RegionNames, "Region order");
+            Assert.AreEqual(0, model.HexRegions[0], "land_a's hex");
+            Assert.AreEqual(1, model.HexRegions[1], "sea_a's hex");
+            Assert.AreEqual(2, model.HexRegions[2], "land_b's hex");
+            Assert.IsTrue(model.IsLandRegion(2),  "land_b is a land region");
+            Assert.IsFalse(model.IsLandRegion(1), "sea_a is a sea region");
+        }
+
+        private MapHexFile Load()
+        {
+            var map = new MapHexFile();
+            Assert.IsTrue(map.Load(Path.Combine(_dir, "map.hex")), "map.hex did not load.");
+            return map;
+        }
     }
 }

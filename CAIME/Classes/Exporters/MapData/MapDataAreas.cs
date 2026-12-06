@@ -47,8 +47,9 @@ namespace CAIME.Exporters
         /// <summary>Each region's areas, as global area indices.</summary>
         public List<int>[]          RegionAreas     { get; }
 
+        /// <param name="hexRegions">Each hex's region (see <see cref="MapDataModel.HexRegions"/>).</param>
         /// <param name="mask">The campaign mask whose copy of the regions these areas are for; null for none.</param>
-        public MapDataAreas(MapHexFile map, MapDataGrid grid, MapDataGeometry geometry, int regionCount, MapDataMask mask = null)
+        public MapDataAreas(MapHexFile map, int[] hexRegions, MapDataGrid grid, MapDataGeometry geometry, int regionCount, MapDataMask mask = null)
         {
             var unmaskedTypes   = ClassifyHexes(map, grid);
             HexTypes            = mask != null ? unmaskedTypes.Select((type, hexIndex) => mask.Apply(type, hexIndex)).ToArray() : unmaskedTypes;
@@ -60,7 +61,7 @@ namespace CAIME.Exporters
                 RegionAreas[region] = new List<int>();
             }
 
-            FindAreas(map, grid);
+            FindAreas(hexRegions, grid);
             AssignGroups(grid);
             FindNeighbours(grid);
             FindCentres(grid, geometry);
@@ -132,9 +133,8 @@ namespace CAIME.Exporters
             return false;
         }
 
-        private void FindAreas(MapHexFile map, MapDataGrid grid)
+        private void FindAreas(int[] hexRegions, MapDataGrid grid)
         {
-            var hexes   = map.HexData;
             var queue   = new Queue<int>();
 
             for (int hexIndex = 0; hexIndex < HexAreas.Length; ++hexIndex)
@@ -149,7 +149,7 @@ namespace CAIME.Exporters
                     continue;
                 }
 
-                int region  = hexes[start].RegionId;
+                int region  = hexRegions[start];
                 var type    = HexTypes[start];
                 var area    = new MapDataArea { Region = region, IndexInRegion = RegionAreas[region].Count, Type = type };
                 int areaId  = Areas.Count;
@@ -168,7 +168,7 @@ namespace CAIME.Exporters
                     for (int n = 0; n < MapDataGrid.NEIGHBOUR_COUNT; ++n)
                     {
                         int neighbour = grid.Neighbour(hexIndex, n);
-                        if (neighbour >= 0 && HexAreas[neighbour] < 0 && hexes[neighbour].RegionId == region && HexTypes[neighbour] == type)
+                        if (neighbour >= 0 && HexAreas[neighbour] < 0 && hexRegions[neighbour] == region && HexTypes[neighbour] == type)
                         {
                             HexAreas[neighbour] = areaId;
                             queue.Enqueue(neighbour);

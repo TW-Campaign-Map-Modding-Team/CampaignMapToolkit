@@ -48,8 +48,13 @@ namespace CAIME.Exporters
         {
             var settlements = new MapDataSlotSettlement[model.RegionCount];
 
-            for (int region = 0; region < model.Map.LandRegions.Count; ++region)
+            for (int region = 0; region < model.RegionCount; ++region)
             {
+                if (model.IsLandRegion(region) == false)
+                {
+                    continue;
+                }
+
                 int seed = MapDataSprawlFill.Seed(model, region);
                 if (seed < 0)
                 {

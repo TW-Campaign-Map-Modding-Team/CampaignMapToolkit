@@ -20,12 +20,16 @@ namespace CAIME.TradeNetwork
             var townSlot    = new sbyte[count];
             var tradeMask   = new byte[count];
 
+            // Regions are numbered as map_data.esf numbers them: by their place in the saved map.hex
+            // (CA's phar_combi, whose list mixes land and sea, does so in trade_routes.ptd).
+            var regionPlaces = map.SavedRegionPlaces();
+
             var hexes = map.HexData;
             for (int index = 0; index < count; ++index)
             {
                 var hex = hexes[index];
 
-                regionIndex[index] = hex.RegionId;
+                regionIndex[index] = MapHexFile.SavedRegionPlace(regionPlaces, hex.RegionId);
                 isSea[index]       = hex.IsSea;
                 isInland[index]    = hex.IsLand && !hex.IsCoast;
                 isPassable[index]  = hex.IsPassable;

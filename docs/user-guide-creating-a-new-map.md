@@ -404,7 +404,7 @@ Pharaoh Dynasties uses a unique system for storing regions in the binary map fil
 
 **1. The `map.hex` decides the order; CAIME keeps it.**
 
-When CAIME saves a Dynasties map it writes the combined list in the order the file already had. A region you rename keeps its place and a region you delete drops out. Regions you add go at the end when you next save the map, land regions first, then sea regions, each group in the order you added them; auto-saves don't fix their places. CAIME does not need the database to save the map.
+When CAIME saves a Dynasties map it writes the combined list in the order the file already had. A region you rename keeps its place and a region you delete drops out. Regions you add go at the end when you next save the map, land regions first, then sea regions, each group in the order you added them; auto-saves don't fix their places. CAIME does not need the database to save the map. The map_data.esf, dynamic_resources.esf, pathfinding.ppd and trade_routes.ptd CAIME writes number the regions in this same combined order, as CA's own files do.
 
 **2. Each region's `index` in `campaign_map_regions` should match that order.**
 

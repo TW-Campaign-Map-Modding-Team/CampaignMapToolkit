@@ -455,6 +455,31 @@ namespace CAIME.Tests.Unit
             AssertHexRegions(map, "after the edits", "land_c", "land_0");
         }
 
+        // The order the next save writes, which the Pharaoh index check compares against and the
+        // processed files number regions by: on a Dynasties map the file's own order first, then
+        // the regions added since, land then sea.
+        [TestMethod]
+        public void DynastiesMap_SavedRegionOrder_IncludesRegionsAddedSinceTheLastSave()
+        {
+            MapHexFile.CreateMapHex(_dir, "map", "phar", "dynasties_campaign", 4, 4, 0x14);
+
+            var map = Load("map");
+            map.LandRegions.AddRange(new[] { "land_m", "land_c" });
+            map.SeaRegions.Add("sea_s");
+            Assert.IsTrue(map.Save(_dir, "map"), "First save returned false.");
+
+            map = Load("map");
+            var editor = new MapHexEditor(map, null);
+            editor.CreateNewRegion("sea_a", true);
+            editor.CreateNewRegion("land_a", false);
+
+            var expected = new List<string> { "land_m", "land_c", "sea_s", "land_a", "sea_a" };
+            CollectionAssert.AreEqual(expected, map.SavedRegionOrder(), "Before saving");
+
+            Assert.IsTrue(map.Save(_dir, "map"), "Second save returned false.");
+            CollectionAssert.AreEqual(expected, Load("map").CombinedRegionOrder, "What the save wrote");
+        }
+
         // A map whose regions are out of order, from a tool other than CA's or CAIME, is sorted
         // when it is opened: hexes and colours move with their regions, and the map needs saving.
         // Base Pharaoh's two-list maps are sorted like any other game's.
