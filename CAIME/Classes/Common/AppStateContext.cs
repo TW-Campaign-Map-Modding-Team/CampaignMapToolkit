@@ -731,6 +731,7 @@ namespace CAIME
             IsImportLayerDataEnabled        = editing;
 
             var enabled = IsDatabaseStepEnabled;
+            OnPropertyChanged(nameof(IsDatabaseStepEnabled));
 
             IsProcessMapDataEnabled         = enabled;
             IsExportPathfindingEnabled      = enabled;
