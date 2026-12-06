@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CAIME.Pathfinding;
@@ -208,19 +209,21 @@ namespace CAIME.Validators
 
         /// <summary>
         /// Pharaoh's campaign_map_regions has an <c>index</c> column, which CA keeps equal to the
-        /// region's place in map.hex's combined list (checked on phar_combi, 408/408). Its builder ignores the column and
-        /// whether the game reads it is unknown, so a mismatch is only a warning.
+        /// region's place in map.hex: in the combined list where the map has one (phar_combi,
+        /// 408/408), otherwise in the land list followed by the sea list (phar_main, 214/214). Its
+        /// builder ignores the column and whether the game reads it is unknown, so a mismatch is
+        /// only a warning.
         /// </summary>
         private static void WarnOnPharaohIndexMismatch(MapHexFile mapHexFile, DatabaseViewModel database)
         {
-            var combinedOrder = mapHexFile.CombinedRegionOrder;
-            if (combinedOrder == null)
+            IEnumerable<string> mapOrder = mapHexFile.CombinedRegionOrder;
+            if (mapOrder == null)
             {
-                return;
+                mapOrder = mapHexFile.LandRegions.Concat(mapHexFile.SeaRegions);
             }
 
-            var placeByKey = new Dictionary<string, int>(combinedOrder.Count);
-            foreach (var key in combinedOrder)
+            var placeByKey = new Dictionary<string, int>();
+            foreach (var key in mapOrder)
             {
                 if (mapHexFile.LandRegions.Contains(key) || mapHexFile.SeaRegions.Contains(key))
                 {
