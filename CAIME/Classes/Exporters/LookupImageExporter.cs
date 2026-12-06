@@ -23,6 +23,7 @@ namespace CAIME
         private readonly static double  MAIN_LOOKUP_RATIO_HEIGHT_3K = 4.3077; //It is what it is
 
         private int[]            regionIndices;
+        private int[]            regionColours;
         private string           outPath;
         private string           lookupName;
         private string           minimapName;
@@ -45,7 +46,6 @@ namespace CAIME
         private bool Run(Project project, string exportPath)
         {
             var mapHexFile = project.MapHexFile;
-            var db = project.Database;
 
             if (Initialise(exportPath, project) == false)
             {
@@ -57,12 +57,12 @@ namespace CAIME
                 //WH3's lookups are two 16bpp TGAs and a weird int16 dds
                 //So instead of dealing with that, we just output a BMP that the user can give BOB to convert
                 //Not sure about warhammer1 and warhammer2...
-                mainLookupImage = CreateBmpImage((int)mapHexFile.MapWidth, (int)mapHexFile.MapHeight, mainLookupWidth, mainLookupHeight, regionIndices, db);
+                mainLookupImage = CreateBmpImage((int)mapHexFile.MapWidth, (int)mapHexFile.MapHeight, mainLookupWidth, mainLookupHeight, regionIndices, regionColours);
             }
             else
             {
-                lookupImage = CreateTgaImage((int)mapHexFile.MapWidth, (int)mapHexFile.MapHeight, lookupWidth, lookupHeight, regionIndices, db);
-                minimapImage = CreateTgaImage((int)mapHexFile.MapWidth, (int)mapHexFile.MapHeight, minimapWidth, minimapHeight, regionIndices, db);
+                lookupImage = CreateTgaImage((int)mapHexFile.MapWidth, (int)mapHexFile.MapHeight, lookupWidth, lookupHeight, regionIndices, regionColours);
+                minimapImage = CreateTgaImage((int)mapHexFile.MapWidth, (int)mapHexFile.MapHeight, minimapWidth, minimapHeight, regionIndices, regionColours);
             }
 
             Finalise(mapHexFile);
@@ -140,31 +140,19 @@ namespace CAIME
             var mapHexFile = project.MapHexFile;
             var db = project.Database;
 
-            var regions = new List<string>();
-            regions.AddRange(mapHexFile.LandRegions);
-            regions.AddRange(mapHexFile.SeaRegions);
-
-            var regionsMismatchFound = false;
-
             // Reload regions table in case any db changes were made after the project was opened
             if (db.CacheTableData(project.Game, Constants.TABLE_REGIONS) == false)
             {
                 return false;
             }
 
-            foreach (var region in regions)
-            {
-                if (db.CachedRegions.FindIndex(x => x.Key == region) == -1)
-                {
-                    LoggerViewModel.Log($"Lookup Image Exporter - {region} is missing in the database. Aborting...", LogLevel.Error);
-                    regionsMismatchFound = true;
-                }
-            }
-
-            if (regionsMismatchFound)
+            var regionColours = RegionColours(mapHexFile, db);
+            if (regionColours == null)
             {
                 return false;
             }
+
+            this.regionColours = regionColours;
 
             regionIndices = new int[mapHexFile.Capacity];
 
@@ -179,7 +167,38 @@ namespace CAIME
             return true;
         }
 
-        private static Bitmap CreateBmpImage(int hexMapWidth, int hexMapHeight, int outWidth, int outHeight, int[] imageData, DatabaseViewModel db)
+        /// <summary>
+        /// Each region's colour, by the region number the hexes hold in the editor (land regions,
+        /// then sea regions): the colour of the database's row for that region's key. The numbers
+        /// only pair each pixel with its colour, so they need not match the order map.hex is saved
+        /// in, which on Dynasties maps they don't. Null, after naming them, when a region has no row.
+        /// </summary>
+        private static int[] RegionColours(MapHexFile mapHexFile, DatabaseViewModel db)
+        {
+            var colourByKey = new Dictionary<string, int>(db.CachedRegions.Count);
+            foreach (var region in db.CachedRegions)
+            {
+                colourByKey[region.Key] = region.Colour;
+            }
+
+            var regionCount = mapHexFile.LandRegions.Count + mapHexFile.SeaRegions.Count;
+            var colours     = new int[regionCount];
+            var missing     = false;
+
+            for (int regionIndex = 0; regionIndex < regionCount; ++regionIndex)
+            {
+                var key = mapHexFile.GetRegionName(regionIndex);
+                if (colourByKey.TryGetValue(key, out colours[regionIndex]) == false)
+                {
+                    LoggerViewModel.Log($"Lookup Image Exporter - {key} is missing in the database. Aborting...", LogLevel.Error);
+                    missing = true;
+                }
+            }
+
+            return missing ? null : colours;
+        }
+
+        private static Bitmap CreateBmpImage(int hexMapWidth, int hexMapHeight, int outWidth, int outHeight, int[] imageData, int[] regionColours)
         {
             var bitmap = new Bitmap(outWidth, outHeight, PixelFormat.Format32bppRgb);
             var bmpData = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height),
@@ -194,13 +213,13 @@ namespace CAIME
             {
                 // Hexes without a region (RegionId == -1) are painted black instead of crashing.
                 var regionIndex = resampledData[i];
-                if (regionIndex < 0 || regionIndex >= db.CachedRegions.Count)
+                if (regionIndex < 0 || regionIndex >= regionColours.Length)
                 {
                     pixelData[i] = unchecked((int)0xFF000000);
                     continue;
                 }
 
-                var color = db.CachedRegions[regionIndex].Colour;
+                var color = regionColours[regionIndex];
                 // Swap red and blue components
                 var swappedColor = (int)(color & 0xFF00FF00) | (int)((color & 0x00FF0000) >> 16) | (int)((color & 0x000000FF) << 16);
                 pixelData[i] = swappedColor;
@@ -213,7 +232,7 @@ namespace CAIME
             return bitmap;
         }
 
-        private static TGA CreateTgaImage(int hexMapWidth, int hexMapHeight, int outWidth, int outHeight, int[] imageData, DatabaseViewModel db)
+        private static TGA CreateTgaImage(int hexMapWidth, int hexMapHeight, int outWidth, int outHeight, int[] imageData, int[] regionColours)
         {
             imageData = Utility.FlipRawDataVert(imageData, hexMapWidth);
 
@@ -238,14 +257,13 @@ namespace CAIME
 
                 for (int i = 0; i < 256; ++i)
                 {
-                    if (i >= db.CachedRegions.Count)
+                    if (i >= regionColours.Length)
                     {
                         pal.Entries[i] = Color.FromArgb(255, 0, 0, 0);
                         continue;
                     }
 
-                    var region = db.CachedRegions[i];
-                    Utility.RgbaDecompose(region.Colour, out byte r, out byte g, out byte b, out byte _);
+                    Utility.RgbaDecompose(regionColours[i], out byte r, out byte g, out byte b, out byte _);
                     pal.Entries[i] = Color.FromArgb(255, r, g, b);
                 }
 
