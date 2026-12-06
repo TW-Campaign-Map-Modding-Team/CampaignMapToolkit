@@ -118,6 +118,11 @@ namespace CAIME
 
         public bool RenameAreaOfInterest(string oldName, string newName)
         {
+            if (IsNameTaken("area of interest", oldName, newName, MapHexFile.AreasOfInterest))
+            {
+                return false;
+            }
+
             sbyte areaOfInterestIndex = (sbyte)MapHexFile.AreasOfInterest.IndexOf(oldName);
 
             if (areaOfInterestIndex != Hex.INVALID_AREA_OF_INT_INDEX)
@@ -148,6 +153,10 @@ namespace CAIME
             sbyte newAreaOfInterestIndex;
 
             oldName = MapHexFile.AreasOfInterest[areaOfInterestIndex];
+            if (IsNameTaken("area of interest", oldName, newName, MapHexFile.AreasOfInterest))
+            {
+                return false;
+            }
 
             MapHexFile.AreasOfInterest[areaOfInterestIndex] = newName;
 

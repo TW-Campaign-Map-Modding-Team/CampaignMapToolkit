@@ -170,6 +170,11 @@ namespace CAIME
 
         public bool RenameGroundType(string oldName, string newName)
         {
+            if (IsNameTaken("ground type", oldName, newName, MapHexFile.LandGroundTypes, MapHexFile.SeaGroundTypes))
+            {
+                return false;
+            }
+
             sbyte landGroundTypeIndex = (sbyte)MapHexFile.LandGroundTypes.IndexOf(oldName);
             sbyte seaGroundTypeIndex  = (sbyte)MapHexFile.SeaGroundTypes.IndexOf(oldName);
 
@@ -212,14 +217,21 @@ namespace CAIME
                 return false;
             }
 
-            string oldName;
             sbyte newGroundTypeIndex;
 
-            var isSea = groundTypeIndex >= MapHexFile.LandGroundTypes.Count;
+            var isSea   = groundTypeIndex >= MapHexFile.LandGroundTypes.Count;
+            var oldName = isSea
+                ? MapHexFile.SeaGroundTypes[groundTypeIndex - MapHexFile.LandGroundTypes.Count]
+                : MapHexFile.LandGroundTypes[groundTypeIndex];
+
+            if (IsNameTaken("ground type", oldName, newName, MapHexFile.LandGroundTypes, MapHexFile.SeaGroundTypes))
+            {
+                return false;
+            }
+
             if (isSea)
             {
                 groundTypeIndex -= (sbyte)MapHexFile.LandGroundTypes.Count;
-                oldName         = MapHexFile.SeaGroundTypes[groundTypeIndex];
 
                 MapHexFile.SeaGroundTypes[groundTypeIndex] = newName;
 
@@ -229,8 +241,6 @@ namespace CAIME
             }
             else
             {
-                oldName = MapHexFile.LandGroundTypes[groundTypeIndex];
-
                 MapHexFile.LandGroundTypes[groundTypeIndex] = newName;
 
                 this.SortGroundTypes(false);
