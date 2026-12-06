@@ -169,6 +169,11 @@ namespace CAIME
             int landRegionIndex = MapHexFile.LandRegions.IndexOf(oldName);
             int seaRegionIndex  = MapHexFile.SeaRegions.IndexOf(oldName);
 
+            if (landRegionIndex != Hex.INVALID_REGION_INDEX || seaRegionIndex != Hex.INVALID_REGION_INDEX)
+            {
+                MapHexFile.RenameInCombinedRegionOrder(oldName, newName);
+            }
+
             if (landRegionIndex != Hex.INVALID_REGION_INDEX)
             {
                 MapHexFile.LandRegions[landRegionIndex] = newName;

@@ -160,8 +160,7 @@ namespace CAIME.Rpfm
 
         // Only this campaign map's regions go into the region tables: CAIME reads no other. A region
         // campaign_map_regions puts on this map that the hex map does not have yet is still kept, so
-        // the project opens. Rows keep their order, and with it the region ids CAIME numbers by table
-        // order.
+        // the project opens. Row order does not matter: the map.hex decides region order.
         private IReadOnlyDictionary<string, RowFilter> RestrictRegionsToThisMap(Dictionary<string, List<TableFragment>> fragmentsByTable)
         {
             var regionsOnThisMap = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

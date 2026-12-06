@@ -53,13 +53,8 @@ namespace CAIME
                 return null;
             }
 
-            // The database is read in the background once the map is open.
-            if (projectManager.WaitForDatabase() == false)
-            {
-                CliConsole.Warning("The map's database was not read through RPFM, so the map can't be saved. " +
-                                   "See the messages above for details.");
-            }
-
+            // The database is read in the background once the map is open; only the commands that
+            // need it wait for it.
             return new CliSession(projectManager);
         }
 
@@ -178,13 +173,6 @@ namespace CAIME
 
         public bool Save(string outputPath)
         {
-            if (Project.IsDatabaseLoaded == false)
-            {
-                CliConsole.Error("The map can't be saved without its database, which was not read through RPFM. " +
-                                 "Check the RPFM path: config get rpfm-path");
-                return false;
-            }
-
             var savePath = Project.ProjectPath;
             var saveName = Project.MapHexFileName;
 
