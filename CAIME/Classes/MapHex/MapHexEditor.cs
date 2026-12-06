@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 
 namespace CAIME
@@ -19,6 +21,23 @@ namespace CAIME
         {
             MapHexFile  = mapHexFile;
             ColourTable = colourTable;
+        }
+
+        /// <summary>
+        /// Whether renaming <paramref name="oldName"/> to <paramref name="newName"/> must be refused
+        /// because another entry in <paramref name="lists"/> already has that name: the map would
+        /// then hold one key twice. Tells the user why when it does. Renaming an entry to its own
+        /// name is not refused.
+        /// </summary>
+        private static bool IsNameTaken(string entry, string oldName, string newName, params List<string>[] lists)
+        {
+            if (newName == oldName || lists.Any(list => list.Contains(newName)) == false)
+            {
+                return false;
+            }
+
+            LoggerViewModel.Log($"Cannot rename the {entry} '{oldName}' to '{newName}': the map already has a {entry} named '{newName}'.", LogLevel.Error);
+            return true;
         }
 
         /// <summary>

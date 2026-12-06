@@ -28,9 +28,9 @@ namespace CAIME.Windows
             }
             else
             {
-                var errorMessage = $"An error occured, while trying to rename {_viewModel.OldSwatchName} to {_viewModel.NewSwatchName}";
+                var errorMessage = $"Could not rename {_viewModel.OldSwatchName} to {_viewModel.NewSwatchName}.";
                 LoggerViewModel.Log(errorMessage, LogLevel.Error);
-                MessageBox.Show(errorMessage, "Rename failed");
+                MessageBox.Show($"{errorMessage} See the output log for why.", "Rename failed");
             }
         }
 
