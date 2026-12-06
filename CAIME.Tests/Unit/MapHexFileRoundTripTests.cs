@@ -356,6 +356,54 @@ namespace CAIME.Tests.Unit
             Assert.AreEqual("land_z", reloaded.GetRegionName(reloaded.HexData[0].RegionId), "hex 0 region");
         }
 
+        // Deleting a region and renaming another onto its name must not list the name twice: that
+        // gave one region two places and wrote its hexes past the end of the list.
+        [TestMethod]
+        public void DynastiesMap_RenameOntoARegionDeletedSinceTheLastSave_KeepsEveryRegionOnce()
+        {
+            MapHexFile.CreateMapHex(_dir, "map", "phar", "dynasties_campaign", 4, 4, 0x14);
+
+            var map = Load("map");
+            map.LandRegions.AddRange(new[] { "land_a", "land_b", "land_c" });
+            Assert.IsTrue(map.Save(_dir, "map"), "First save returned false.");
+
+            map = Load("map");
+            map.HexData[1].RegionId = 2;   // land_c
+
+            var editor = new MapHexEditor(map, null);
+            Assert.IsTrue(editor.DeleteRegion("land_b"), "Delete failed.");
+            Assert.IsTrue(editor.RenameRegion("land_c", "land_b"), "Rename failed.");
+            Assert.IsTrue(map.Save(_dir, "map"), "Second save returned false.");
+
+            var reloaded = Load("map");
+            CollectionAssert.AreEqual(new[] { "land_a", "land_b" }, reloaded.CombinedRegionOrder);
+            Assert.AreEqual("land_b", reloaded.GetRegionName(reloaded.HexData[1].RegionId), "The renamed region's hex");
+        }
+
+        // An auto-save writes the same order, but only a save of the project fixes where regions
+        // added since go, so the order doesn't depend on when auto-saves happened to run.
+        [TestMethod]
+        public void DynastiesMap_AutoSave_LeavesNewRegionsFreeToMove()
+        {
+            MapHexFile.CreateMapHex(_dir, "map", "phar", "dynasties_campaign", 4, 4, 0x14);
+
+            var map = Load("map");
+            map.LandRegions.Add("land_m");
+            Assert.IsTrue(map.Save(_dir, "map"), "First save returned false.");
+
+            map = Load("map");
+            var editor = new MapHexEditor(map, null);
+            editor.CreateNewRegion("land_z", false);
+            Assert.IsTrue(map.Save(_dir, "autosave", clearDirtyFlag: false), "Auto-save returned false.");
+            CollectionAssert.AreEqual(new[] { "land_m", "land_z" }, Load("autosave").CombinedRegionOrder, "Auto-save order");
+
+            editor.CreateNewRegion("land_a", false);
+            Assert.IsTrue(map.Save(_dir, "map"), "Second save returned false.");
+
+            CollectionAssert.AreEqual(new[] { "land_m", "land_a", "land_z" }, Load("map").CombinedRegionOrder,
+                "Regions added since the last save go at the end, sorted.");
+        }
+
         [TestMethod]
         public void Load_UnsupportedMinorVersion_ReturnsFalse()
         {

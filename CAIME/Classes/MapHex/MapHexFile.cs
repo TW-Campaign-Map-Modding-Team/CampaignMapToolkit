@@ -140,8 +140,10 @@ namespace CAIME
 
         /// <summary>
         /// The order the combined region list is written in, for the games that store one (Pharaoh
-        /// Dynasties); null for the rest. It starts as the file's own order and follows renames;
-        /// regions removed since are skipped on save and regions added since go at the end.
+        /// Dynasties); null for the rest. It starts as the file's own order and follows renames.
+        /// On save, regions removed since are skipped, and regions added since go at the end, land
+        /// then sea, each sorted. Only a save of the project itself fixes their places: auto-saves
+        /// and backups write the same order but leave the new regions free to move.
         /// </summary>
         public List<string>                 CombinedRegionOrder     { get; private set; }
 
@@ -359,6 +361,11 @@ namespace CAIME
                 isDirty = false;
                 ColoursLand.SetDirty(false);
                 ColoursSea.SetDirty(false);
+
+                if (MinorFileVersion == FAKE_DYNASTIES_MINOR_VER)
+                {
+                    CombinedRegionOrder = WrittenCombinedRegionOrder();
+                }
             }
 
             LoggerViewModel.Log($"Saved {fileName}.hex to {filePath}", LogLevel.Info);
@@ -1519,10 +1526,10 @@ namespace CAIME
             {
                 foreach (var name in combinedRegionOrder)
                 {
-                    if (appIdxByName.TryGetValue(name, out int appIdx))
+                    // A name listed twice must not give one region two places (and push another out).
+                    if (appIdxByName.TryGetValue(name, out int appIdx) && assignedAppIdxs.Add(appIdx))
                     {
                         newTable[nextCombIdx++] = appIdx;
-                        assignedAppIdxs.Add(appIdx);
                     }
                 }
             }
@@ -1537,24 +1544,34 @@ namespace CAIME
             }
 
             RegionIndexRemapTable = newTable;
-
-            var writtenOrder = new List<string>(totalCount);
-            for (int combIdx = 0; combIdx < totalCount; ++combIdx)
-            {
-                writtenOrder.Add(GetRegionName(newTable[combIdx]));
-            }
-
-            CombinedRegionOrder = writtenOrder;
         }
 
-        /// <summary>Keeps a renamed region's place in <see cref="CombinedRegionOrder"/>.</summary>
+        // The combined list as the last save wrote it, from RegionIndexRemapTable.
+        private List<string> WrittenCombinedRegionOrder()
+        {
+            var order = new List<string>(RegionIndexRemapTable.Count);
+            for (int combIdx = 0; combIdx < RegionIndexRemapTable.Count; ++combIdx)
+            {
+                order.Add(GetRegionName(RegionIndexRemapTable[combIdx]));
+            }
+
+            return order;
+        }
+
+        /// <summary>
+        /// Keeps a renamed region's place in <see cref="CombinedRegionOrder"/>. A region deleted
+        /// since the last save may still hold a place under <paramref name="newName"/>; the renamed
+        /// region's own place wins.
+        /// </summary>
         public void RenameInCombinedRegionOrder(string oldName, string newName)
         {
-            var index = CombinedRegionOrder?.IndexOf(oldName) ?? -1;
-            if (index != -1)
+            if (CombinedRegionOrder == null || oldName == newName || CombinedRegionOrder.Contains(oldName) == false)
             {
-                CombinedRegionOrder[index] = newName;
+                return;
             }
+
+            CombinedRegionOrder.RemoveAll(name => name == newName);
+            CombinedRegionOrder[CombinedRegionOrder.IndexOf(oldName)] = newName;
         }
 
         private void WriteCombinedStringArray(BinaryWriter bw, List<string> landArray, List<string> seaArray)

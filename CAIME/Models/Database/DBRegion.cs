@@ -7,10 +7,11 @@ namespace CAIME.Models
     public class DBRegion
     {
         /// <summary>
-        /// The region's 0-based place in the map's combined region list by campaign_map_regions'
-        /// <c>index</c> column, which only Pharaoh has; -1 for the other games.
+        /// campaign_map_regions' <c>index</c> for the region, less one: its 0-based place in the
+        /// map.hex as the database has it. Null for the games whose table has no such column (all
+        /// but Pharaoh); -1 for a row that leaves it at 0, i.e. unset.
         /// </summary>
-        public int      Index = -1;
+        public int?     Index;
         public int      Colour;
         public bool     IsSea;
         public string   Key;

@@ -233,7 +233,7 @@ namespace CAIME.Validators
 
             foreach (var region in database.CachedRegions)
             {
-                if (region.Index >= 0 && placeByKey.TryGetValue(region.Key, out var place) && place != region.Index)
+                if (region.Index.HasValue && placeByKey.TryGetValue(region.Key, out var place) && place != region.Index.Value)
                 {
                     LoggerViewModel.Log($"Regions validation: '{region.Key}' is region {place + 1} in map.hex but has index {region.Index + 1} in {Constants.TABLE_CAMPAIGN_MAP_REGIONS}. CA keeps the two equal.", LogLevel.Warning);
                 }

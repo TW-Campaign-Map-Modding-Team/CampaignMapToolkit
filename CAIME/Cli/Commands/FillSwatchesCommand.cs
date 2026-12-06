@@ -61,7 +61,7 @@ namespace CAIME
             }
 
             var database = session.Project.Database;
-            if (session.ProjectManager.WaitForDatabase() == false)
+            if (session.Project.IsDatabaseLoaded == false)
             {
                 CliConsole.Error($"The {session.Project.Game} database isn't loaded, so there is nothing to fill from. " +
                                  "Check the RPFM path: config get rpfm-path");

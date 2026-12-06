@@ -218,7 +218,7 @@ namespace CAIME
                     Key     = key,
                     IsSea   = region.Field<bool>("is_sea"),
                     Colour  = Utility.ToRgba(r, g, b),
-                    Index   = hasIndex ? campaign_map_region.Field<int>("index") - 1 : -1,
+                    Index   = hasIndex ? campaign_map_region.Field<int>("index") - 1 : (int?)null,
                 });
             }
         }
