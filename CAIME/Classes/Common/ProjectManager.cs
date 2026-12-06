@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Xml.Linq;
@@ -312,6 +313,13 @@ namespace CAIME
         // The open project's database read (see StartReadingDatabase); null when none was started.
         // Its result says whether the tables were loaded into the project.
         private Task<bool> _databaseRead;
+
+        // The last read started through RPFM, kept until the next one has waited for it to end, and
+        // the means to stop it. Two reads must never run at once: they would share one rpfm_server,
+        // so a read for a new RPFM path would join the old path's server, and one starting as the
+        // other ended could join a server that is shutting down.
+        private Task<bool>              _lastRpfmRead;
+        private CancellationTokenSource _lastRpfmReadStop;
 
         // Counts the database reads started, so a read that a newer one replaced is not loaded.
         private int _databaseReadsStarted;
@@ -639,6 +647,7 @@ namespace CAIME
         {
             Project = null;
             _databaseRead = null;
+            _lastRpfmReadStop?.Cancel();
 
             OnCloseProject?.Invoke(this, new RoutedEventArgs());
         }
@@ -684,6 +693,9 @@ namespace CAIME
             _databaseRead = null;
             var readNumber = ++_databaseReadsStarted;
 
+            // Whatever read is still running has been replaced: stop it at its next request to RPFM.
+            _lastRpfmReadStop?.Cancel();
+
             var rpfmFolder = PreferencesViewModel.Instance.RpfmPath;
             if (string.IsNullOrEmpty(rpfmFolder))
             {
@@ -717,15 +729,30 @@ namespace CAIME
 
             LoggerViewModel.Log("Reading the database through RPFM. Editing, saving and processing are unavailable until it has been read.", LogLevel.Info);
 
+            var previousRead = _lastRpfmRead;
+            var stop         = new CancellationTokenSource();
+
             _databaseRead = Task.Run(() =>
             {
                 IReadOnlyDictionary<string, Rpfm.RpfmTable> tables = null;
                 Exception failure = null;
 
+                // Waited for here, not on the UI thread, which the previous read ends on (see
+                // FinishReadingDatabase). Its own failure is its own to report.
                 try
                 {
-                    tables = session.Prepare();
+                    previousRead?.Wait();
                 }
+                catch (AggregateException)
+                {
+                }
+
+                try
+                {
+                    tables = session.Prepare(stop.Token);
+                }
+                // Including being stopped, when a newer read or closing the project replaced this
+                // one: FinishReadingDatabase then drops it unreported.
                 catch (Exception ex)
                 {
                     failure = ex;
@@ -735,6 +762,9 @@ namespace CAIME
                     ? FinishReadingDatabase(project, readNumber, tables, failure)
                     : dispatcher.Invoke(() => FinishReadingDatabase(project, readNumber, tables, failure));
             });
+
+            _lastRpfmRead     = _databaseRead;
+            _lastRpfmReadStop = stop;
         }
 
         private bool FinishReadingDatabase(Project project, int readNumber, IReadOnlyDictionary<string, Rpfm.RpfmTable> tables, Exception failure)
