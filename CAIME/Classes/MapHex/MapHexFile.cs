@@ -139,10 +139,13 @@ namespace CAIME
         public List<CampaignMask>           CampaignMasks           { get; private set; } = new List<CampaignMask> { new CampaignMask(string.Empty) };
 
         /// <summary>
-        /// The combined region list in the order the file had it when loaded, for the games that
-        /// store one (Pharaoh Dynasties); null for the rest.
+        /// The order the combined region list is written in, for the games that store one (Pharaoh
+        /// Dynasties); null for the rest. It starts as the file's own order and follows renames.
+        /// On save, regions removed since are skipped, and regions added since go at the end, land
+        /// then sea, each sorted. Only a save of the project itself fixes their places: auto-saves
+        /// and backups write the same order but leave the new regions free to move.
         /// </summary>
-        public IReadOnlyList<string> LoadedCombinedRegions { get; private set; }
+        public List<string>                 CombinedRegionOrder     { get; private set; }
 
         public LayerChangedEventHandler     OnLayerChanged;
 
@@ -227,7 +230,7 @@ namespace CAIME
                     SeaRegions          = this.GetRegionsFromCombinedList(HexType.Sea, regionTypes, combinedRegions);
 
                     CreateRegionIndexRemapTable(combinedRegions);
-                    LoadedCombinedRegions = combinedRegions;
+                    CombinedRegionOrder = new List<string>(combinedRegions);
                 }
                 else
                 {
@@ -269,7 +272,7 @@ namespace CAIME
             return true;
         }
 
-        public bool Save(string filePath, string fileName, IReadOnlyList<string> combinedRegionOrder = null, bool clearDirtyFlag = true)
+        public bool Save(string filePath, string fileName, bool clearDirtyFlag = true)
         {
             this.UpdateHexTypes();
 
@@ -295,7 +298,7 @@ namespace CAIME
 
                     if (MinorFileVersion == FAKE_DYNASTIES_MINOR_VER)
                     {
-                        this.RebuildRegionIndexRemapTable(combinedRegionOrder);
+                        this.RebuildRegionIndexRemapTable(CombinedRegionOrder);
                         this.WriteCombinedStringArray(bw, LandRegions, SeaRegions);
                         this.SetCombinedRegionIndices();
                         holdingCombinedRegionIndices = true;
@@ -358,6 +361,11 @@ namespace CAIME
                 isDirty = false;
                 ColoursLand.SetDirty(false);
                 ColoursSea.SetDirty(false);
+
+                if (MinorFileVersion == FAKE_DYNASTIES_MINOR_VER)
+                {
+                    CombinedRegionOrder = WrittenCombinedRegionOrder();
+                }
             }
 
             LoggerViewModel.Log($"Saved {fileName}.hex to {filePath}", LogLevel.Info);
@@ -1414,42 +1422,6 @@ namespace CAIME
                 LoggerViewModel.Log($"MapHexFile: {unmapped} hex(es) reference a region index outside the region list; they have been left unassigned.", LogLevel.Warning);
             }
         }
-
-        public bool VerifyRegionIndices(Dictionary<string, int> expectedCombinedIds)
-        {
-            if (MinorFileVersion != FAKE_DYNASTIES_MINOR_VER || RegionIndexRemapTable == null)
-            {
-                return true;
-            }
-
-            var inverseRemap = new Dictionary<int, int>(RegionIndexRemapTable.Count);
-            foreach (var kvp in RegionIndexRemapTable)
-            {
-                inverseRemap[kvp.Value] = kvp.Key;
-            }
-
-            bool isValid = true;
-            int totalRegions = LandRegions.Count + SeaRegions.Count;
-            for (int appIdx = 0; appIdx < totalRegions; ++appIdx)
-            {
-                var regionKey = GetRegionName(appIdx);
-                if (!expectedCombinedIds.TryGetValue(regionKey, out int expectedIdx))
-                {
-                    LoggerViewModel.Log($"Region verification: '{regionKey}' not found in database.", LogLevel.Warning);
-                    isValid = false;
-                    continue;
-                }
-
-                if (!inverseRemap.TryGetValue(appIdx, out int hexIdx) || hexIdx != expectedIdx)
-                {
-                    var hexIdxStr = inverseRemap.TryGetValue(appIdx, out int h) ? (h + 1).ToString() : "N/A";
-                    LoggerViewModel.Log($"Region verification: '{regionKey}' <index> mismatch — database: {expectedIdx + 1}, hex file: {hexIdxStr}.", LogLevel.Warning);
-                    isValid = false;
-                }
-            }
-
-            return isValid;
-        }
         #endregion
 
         #region Hex utility
@@ -1549,15 +1521,15 @@ namespace CAIME
             var assignedAppIdxs = new HashSet<int>();
             int nextCombIdx     = 0;
 
-            // Walk the canonical DB order. Regions removed from the map are skipped.
+            // Walk the order the file was written in. Regions removed from the map are skipped.
             if (combinedRegionOrder != null)
             {
                 foreach (var name in combinedRegionOrder)
                 {
-                    if (appIdxByName.TryGetValue(name, out int appIdx))
+                    // A name listed twice must not give one region two places (and push another out).
+                    if (appIdxByName.TryGetValue(name, out int appIdx) && assignedAppIdxs.Add(appIdx))
                     {
                         newTable[nextCombIdx++] = appIdx;
-                        assignedAppIdxs.Add(appIdx);
                     }
                 }
             }
@@ -1572,6 +1544,34 @@ namespace CAIME
             }
 
             RegionIndexRemapTable = newTable;
+        }
+
+        // The combined list as the last save wrote it, from RegionIndexRemapTable.
+        private List<string> WrittenCombinedRegionOrder()
+        {
+            var order = new List<string>(RegionIndexRemapTable.Count);
+            for (int combIdx = 0; combIdx < RegionIndexRemapTable.Count; ++combIdx)
+            {
+                order.Add(GetRegionName(RegionIndexRemapTable[combIdx]));
+            }
+
+            return order;
+        }
+
+        /// <summary>
+        /// Keeps a renamed region's place in <see cref="CombinedRegionOrder"/>. A region deleted
+        /// since the last save may still hold a place under <paramref name="newName"/>; the renamed
+        /// region's own place wins.
+        /// </summary>
+        public void RenameInCombinedRegionOrder(string oldName, string newName)
+        {
+            if (CombinedRegionOrder == null || oldName == newName || CombinedRegionOrder.Contains(oldName) == false)
+            {
+                return;
+            }
+
+            CombinedRegionOrder.RemoveAll(name => name == newName);
+            CombinedRegionOrder[CombinedRegionOrder.IndexOf(oldName)] = newName;
         }
 
         private void WriteCombinedStringArray(BinaryWriter bw, List<string> landArray, List<string> seaArray)

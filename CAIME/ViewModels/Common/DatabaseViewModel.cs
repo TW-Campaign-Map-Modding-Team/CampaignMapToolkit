@@ -20,7 +20,7 @@ namespace CAIME
         private DataTable table_climates;
         private DataTable table_attritions;
         private DataTable table_campaign_map_roads;
-        private DataTable table_campaigns;
+        private DataTable table_campaign_map_playable_areas;
         private DataTable table_regions_to_provinces;
 
         public List<DBRegion>           CachedRegions;
@@ -28,8 +28,15 @@ namespace CAIME
         public List<DBAttrition>        CachedAttritions;
         public List<DBClimate>          CachedClimates;
         public List<DBAreaOfInterest>   CachedAreasOfInterest;
-        public List<DBCampaign>         CachedCampaigns;
         public List<DBRoad>             CachedRoads;
+
+        /// <summary>
+        /// The campaign played on this map: the <c>campaign_key</c> of the map's first row in
+        /// campaign_map_playable_areas, or null when the map has none or it is empty. Taken from there
+        /// rather than from the <c>campaigns</c> table, a start-pos table that not every game ships in
+        /// its packs (Warhammer's have none).
+        /// </summary>
+        public string                   CampaignName { get; private set; }
         public List<DBRegionToProvince> CachedRegionsToProvinces;
 
         public DatabaseViewModel()
@@ -41,12 +48,11 @@ namespace CAIME
             CachedClimates              = new List<DBClimate>();
             CachedAreasOfInterest       = new List<DBAreaOfInterest>();
             CachedRoads                 = new List<DBRoad>();
-            CachedCampaigns             = new List<DBCampaign>();
             CachedRegionsToProvinces    = new List<DBRegionToProvince>();
         }
 
         /// <param name="preparedTables">The tables read through RPFM, with their schemas, keyed by table name.</param>
-        public bool Initialise(GameTemplate game, string projectPath, MapHexFile mapHexFile, IReadOnlyDictionary<string, Rpfm.RpfmTable> preparedTables)
+        public void Initialise(GameTemplate game, MapHexFile mapHexFile, IReadOnlyDictionary<string, Rpfm.RpfmTable> preparedTables)
         {
             ShutDown();
 
@@ -58,20 +64,13 @@ namespace CAIME
             DataSet.AcceptChanges();
 
             CacheData(game);
-
-            if (!VerifyRegionIndices(game, mapHexFile))
-            {
-                return false;
-            }
-
-            return true;
         }
 
         private void ResetDatabase()
         {
             CachedAreasOfInterest.Clear();
             CachedAttritions.Clear();
-            CachedCampaigns.Clear();
+            CampaignName = null;
             CachedClimates.Clear();
             CachedGroundTypes.Clear();
             CachedRegions.Clear();
@@ -184,115 +183,43 @@ namespace CAIME
             table_climates              = tables[Constants.TABLE_CLIMATES];
             table_attritions            = tables[Constants.TABLE_CAMPAIGN_MAP_ATTRITIONS];
             table_campaign_map_roads    = tables[Constants.TABLE_CAMPAIGN_MAP_ROADS];
-            table_campaigns             = tables[Constants.TABLE_CAMPAIGNS];
+            table_campaign_map_playable_areas = tables[Constants.TABLE_CAMPAIGN_MAP_PLAYABLE_AREAS];
             table_regions_to_provinces  = tables[Constants.TABLE_REGIONS_TO_PROVINCES];
         }
 
         public DataTable GetTable(string name) => DataSet.Tables[name];
 
-        public IReadOnlyList<string> GetCombinedRegionOrder()
-        {
-            if (CachedRegions == null || CachedRegions.Count == 0)
-                return null;
-
-            var ordered = new List<DBRegion>(CachedRegions);
-            ordered.Sort((a, b) => a.Id.CompareTo(b.Id));
-
-            var names = new List<string>(ordered.Count);
-            foreach (var region in ordered)
-                names.Add(region.Key);
-
-            return names;
-        }
         public bool HasUnsavedChanges() => false;
 
-        private void CacheRegions(GameTemplate game)
+        // Only this map's regions. Their order means nothing: the map.hex decides region order, and
+        // everything that needs a region's row finds it by key.
+        private void CacheRegions()
         {
             CachedRegions.Clear();
 
-            // First cache only land regions
-            foreach (DataRow dr in table_regions.Rows)
+            // Pharaoh's campaign_map_regions has an index column; no other game's does.
+            var hasIndex = table_campaign_map_regions.Columns.Contains("index");
+
+            foreach (DataRow region in table_regions.Rows)
             {
-                var key = dr.Field<string>("key");
-                var pkey = new string[] { _campaignMapName, key };
-                var campaign_map_region = table_campaign_map_regions.Rows.Find(pkey);
+                var key = region.Field<string>("key");
+                var campaign_map_region = table_campaign_map_regions.Rows.Find(new[] { _campaignMapName, key });
                 if (campaign_map_region == null)
                 {
                     continue;
                 }
 
-                //var map = campaign_map_region.Field<string>("campaign_map");
-                //if (map != campaign_map)
-                //    continue;
-
-                var region = dr;
-                var is_sea = region.Field<bool>("is_sea");
-                if (is_sea == true)
-                {
-                    continue;
-                }
-
-                var id = CachedRegions.Count;
                 var r = (byte)region.Field<int>("r");
                 var g = (byte)region.Field<int>("g");
                 var b = (byte)region.Field<int>("b");
-                var colour = Utility.ToRgba(r, g, b);
 
-                var dbRegion = new DBRegion()
+                CachedRegions.Add(new DBRegion()
                 {
-                    Id = id,
-                    Key = key,
-                    IsSea = is_sea,
-                    Colour = colour,
-                };
-
-                if (game == GameTemplate.Pharaoh_Dynasties)
-                {
-                    dbRegion.Id = campaign_map_region.Field<int>("index") - 1;
-                }
-
-                CachedRegions.Add(dbRegion);
-            }
-
-            // Then cache only sea regions
-            foreach (DataRow dr in table_regions.Rows)
-            {
-                var key = dr.Field<string>("key");
-                var pkey = new string[] { _campaignMapName, key };
-                var campaign_map_region = table_campaign_map_regions.Rows.Find(pkey);
-                if (campaign_map_region == null)
-                {
-                    continue;
-                }
-
-                var region = dr;
-                var is_sea = region.Field<bool>("is_sea");
-                if (is_sea == false)
-                {
-                    continue;
-                }
-
-                var id = CachedRegions.Count;
-                // var key     = region.Field<string>("key");
-                var r = (byte)region.Field<int>("r");
-                var g = (byte)region.Field<int>("g");
-                var b = (byte)region.Field<int>("b");
-                var colour = Utility.ToRgba(r, g, b);
-
-                var dbRegion = new DBRegion()
-                {
-                    Id = id,
-                    Key = key,
-                    IsSea = is_sea,
-                    Colour = colour,
-                };
-
-                if (game == GameTemplate.Pharaoh_Dynasties)
-                {
-                    dbRegion.Id = campaign_map_region.Field<int>("index") - 1;
-                }
-
-                CachedRegions.Add(dbRegion);
+                    Key     = key,
+                    IsSea   = region.Field<bool>("is_sea"),
+                    Colour  = Utility.ToRgba(r, g, b),
+                    Index   = hasIndex ? campaign_map_region.Field<int>("index") - 1 : (int?)null,
+                });
             }
         }
 
@@ -412,20 +339,19 @@ namespace CAIME
             }
         }
 
-        private void CacheCampaigns()
+        // The same row the map_data writer reads the theatre from (MapDataWriter.ReadTheatre).
+        private void CacheCampaignName()
         {
-            CachedCampaigns.Clear();
-            
-            foreach (DataRow dr in table_campaigns.Rows)
-            {
-                var dbCampaign = new DBCampaign()
-                {
-                    CampaignName = dr.Field<string>("campaign_name"),
-                    CampaignMapName = dr.Field<string>("map_name"),
-                    IsTutorial = table_campaigns.Columns.Contains("is_tutorial") ? dr.Field<bool>("is_tutorial") : false,
-                };
+            CampaignName = null;
 
-                CachedCampaigns.Add(dbCampaign);
+            foreach (DataRow dr in table_campaign_map_playable_areas.Rows)
+            {
+                if (string.Equals(dr.Field<string>("mapname"), _campaignMapName, StringComparison.OrdinalIgnoreCase))
+                {
+                    var campaign = dr.Field<string>("campaign_key");
+                    CampaignName = string.IsNullOrEmpty(campaign) ? null : campaign;
+                    return;
+                }
             }
         }
 
@@ -437,18 +363,7 @@ namespace CAIME
             {
                 var campaign = dr.Field<string>("campaign");
 
-                int campaignIndex = CachedCampaigns.FindIndex(item => item.CampaignName == campaign);
-                if (campaignIndex == -1)
-                {
-                    continue;
-                }
-
-                if (CachedCampaigns[campaignIndex].CampaignMapName != _campaignMapName)
-                {
-                    continue;
-                }
-
-                if (CachedCampaigns[campaignIndex].IsTutorial)
+                if (CampaignName == null || campaign != CampaignName)
                 {
                     continue;
                 }
@@ -492,30 +407,14 @@ namespace CAIME
 
         private void CacheData(GameTemplate game)
         {
-            CacheRegions(game);
+            CacheRegions();
             CacheGroundTypes();
             CacheClimates();
             CacheAttritions();
             CacheAreasOfInterest(game);
-            CacheCampaigns();
+            CacheCampaignName();
             CacheRoadCosts();
             CacheRegionsToProvinces();
-        }
-
-        private bool VerifyRegionIndices(GameTemplate game, MapHexFile mapHexFile)
-        {
-            if (game != GameTemplate.Pharaoh_Dynasties)
-            {
-                return true;
-            }
-
-            var expectedCombinedIds = new Dictionary<string, int>(CachedRegions.Count);
-            foreach (var region in CachedRegions)
-            {
-                expectedCombinedIds[region.Key] = region.Id;
-            }
-
-            return mapHexFile.VerifyRegionIndices(expectedCombinedIds);
         }
 
         public bool CacheTableData(GameTemplate game, string tableName)
@@ -524,7 +423,7 @@ namespace CAIME
             {
                 case Constants.TABLE_CAMPAIGN_MAP_REGIONS:
                 case Constants.TABLE_REGIONS:
-                    CacheRegions(game);
+                    CacheRegions();
                     return true;
                 case Constants.TABLE_CAMPAIGN_GROUND_TYPES:
                     CacheGroundTypes();
@@ -538,8 +437,9 @@ namespace CAIME
                 case Constants.TABLE_CAMPAIGN_MAP_AREAS_OF_INTEREST:
                     CacheAreasOfInterest(game);
                     return true;
-                case Constants.TABLE_CAMPAIGNS:
-                    CacheCampaigns();
+                case Constants.TABLE_CAMPAIGN_MAP_PLAYABLE_AREAS:
+                    CacheCampaignName();
+                    CacheRoadCosts();
                     return true;
                 case Constants.TABLE_CAMPAIGN_MAP_ROADS:
                     CacheRoadCosts();

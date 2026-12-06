@@ -61,7 +61,7 @@ The database is how CAIME knows things like:
 
 > **Think of it this way:** the game's database is its rulebook. CAIME is the referee who checks your painted map against that rulebook before allowing you to export anything.
 
-The map opens before its database has been read, so you can look around it at once. Until the log says the database has been read, the map can't be edited or saved, and **Map Data**, **Pathfinding data** and **Lookup and Minimap images** stay greyed out. Without an RPFM path, a project opens with no database, and stays view-only.
+The map opens before its database has been read, so you can look around, edit and save it at once. Until the log says the database has been read, **Map Data**, **Pathfinding data** and **Lookup and Minimap images** stay greyed out. Without an RPFM path, a project opens with no database, and they stay greyed out.
 
 > **Assembly Kit:** CAIME doesn't need one. With no Output folder set, processed files go to the Assembly Kit's `working_data` folder instead, and **Assembly Kit Integration** builds Map Data and Dynamic Resources with the Assembly Kit's own builder. Both are legacy features; see [Annex: The Assembly Kit](user-guide-assembly-kit.md).
 
@@ -79,8 +79,7 @@ When you open a project, CAIME reads these tables through RPFM from the game's p
 | `climates` | Climate zone definitions |
 | `campaign_map_attritions` | Attrition effect definitions (terrain_land and terrain_sea only) |
 | `campaign_map_roads` | Road types and movement cost thresholds |
-| `campaigns` | Campaign structure (which campaign uses which map) |
-| `campaign_map_playable_areas` | Your map's playable area, which Map Data is built from |
+| `campaign_map_playable_areas` | Your map's playable area, which Map Data is built from, and its campaign (`campaign_key`) |
 | `region_to_province_junctions` | Which province each region belongs to |
 | `campaign_map_areas_of_interest` | *(Three Kingdoms and Warhammer 3 only)* Areas of interest |
 

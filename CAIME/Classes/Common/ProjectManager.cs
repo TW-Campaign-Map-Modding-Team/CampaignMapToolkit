@@ -184,29 +184,21 @@ namespace CAIME
 
         /// <summary>
         /// Loads the database from <paramref name="tables"/>, read through RPFM. Returns false, leaving
-        /// the project without a database, when they can't be loaded or don't fit the map.
+        /// the project without a database, when they can't be loaded.
         /// </summary>
         public bool LoadDatabase(IReadOnlyDictionary<string, Rpfm.RpfmTable> tables)
         {
             try
             {
-                if (Database.Initialise(Game, ProjectPath, MapHexFile, tables))
-                {
-                    RpfmTables = tables;
-                    return true;
-                }
-
-                // Only Pharaoh Dynasties checks the database against the map; the mismatches are logged.
-                LoggerViewModel.Log(
-                    $"The region indices in {Game}'s database don't match the map's (see the log). " +
-                    "The map can't be edited, saved or processed this session.",
-                    LogLevel.ErrorMessageBox);
+                Database.Initialise(Game, MapHexFile, tables);
+                RpfmTables = tables;
+                return true;
             }
             catch (Exception ex)
             {
                 LoggerViewModel.Log(
                     $"Could not load database tables for {Game} ({ex.Message}). " +
-                    "The map can't be edited, saved or processed this session.",
+                    "The map can still be edited and saved, but not processed or validated this session.",
                     LogLevel.ErrorMessageBox);
             }
 
@@ -225,8 +217,7 @@ namespace CAIME
         {
             if ((flags & SaveParameters.SaveFlags.MapHexFile) != 0)
             {
-                var combinedRegionOrder = Database.GetCombinedRegionOrder();
-                if (!MapHexFile.Save(savePath, mapHexName, combinedRegionOrder, clearDirtyFlag))
+                if (!MapHexFile.Save(savePath, mapHexName, clearDirtyFlag))
                 {
                     LoggerViewModel.Log($"Failed to save {mapHexName}.hex file!", LogLevel.Error);
                     return false;
@@ -315,8 +306,6 @@ namespace CAIME
 
         // Counts the database reads started, so a read that a newer one replaced is not loaded.
         private int _databaseReadsStarted;
-
-        public bool     IsReadingDatabase => _databaseRead != null && !_databaseRead.IsCompleted;
 
         public ProjectManager()
         {
@@ -429,9 +418,8 @@ namespace CAIME
                 var templateMapName = templateProject.MapName;
                 templateProject.MapHexFile.RenameMap(mapName);
 
-                // The database is not read for this, so the regions keep the template's own order.
                 var mapHexFile = templateProject.MapHexFile;
-                if (mapHexFile.Save(templateProject.ProjectPath, templateProject.MapHexFileName, mapHexFile.LoadedCombinedRegions) == false)
+                if (mapHexFile.Save(templateProject.ProjectPath, templateProject.MapHexFileName) == false)
                 {
                     return false;
                 }
@@ -535,19 +523,6 @@ namespace CAIME
             // Auto-saves and backups write to a side file - the project itself still has
             // unsaved changes, so its dirty flag must survive.
             var clearDirtyFlag = !saveParams.IsAutoSave && !saveParams.IsAutoBackup;
-
-            // No game's map.hex is written without its database. Pharaoh Dynasties' is written in
-            // the database's region order (see Project.Save); the rest follow the same rule.
-            if (!Project.IsDatabaseLoaded && (saveParams.Flags & SaveParameters.SaveFlags.MapHexFile) != 0)
-            {
-                var reason = IsReadingDatabase
-                    ? "until its database has been read through RPFM. Try again in a moment."
-                    : "without its database, which was not read (see the log). Fix that, then reopen the project.";
-
-                LoggerViewModel.Log($"The map can't be saved {reason}",
-                    clearDirtyFlag ? LogLevel.ErrorMessageBox : LogLevel.Warning);
-                return;
-            }
 
             lock (_saveLock)
             {
@@ -655,8 +630,8 @@ namespace CAIME
 
         /// <summary>
         /// Reads the open project's database again, for when what it is read from has changed, such
-        /// as the project's mod. The current database is unloaded first, so editing, saving and
-        /// processing wait for the new one, as they do when the project opens.
+        /// as the project's mod. The current database is unloaded first, so processing and
+        /// validation wait for the new one, as they do when the project opens.
         /// </summary>
         public void ReloadDatabase()
         {
@@ -689,7 +664,7 @@ namespace CAIME
             {
                 LoggerViewModel.Log(
                     $"No RPFM path is configured, so {project.Game}'s database (ground type names/costs, region names, " +
-                    "campaign data) can't be read, and the map can't be edited, saved or processed until it is - set the " +
+                    "campaign data) can't be read, and the map can't be processed or validated until it is - set the " +
                     "RPFM path in Settings > Preferences.",
                     LogLevel.ErrorMessageBox);
                 return;
@@ -715,7 +690,7 @@ namespace CAIME
             // Null in the CLI, which has no UI thread: there the tables are loaded on the reading thread.
             var dispatcher = Application.Current?.Dispatcher;
 
-            LoggerViewModel.Log("Reading the database through RPFM. Editing, saving and processing are unavailable until it has been read.", LogLevel.Info);
+            LoggerViewModel.Log("Reading the database through RPFM. The map can be edited and saved meanwhile; processing and validation wait for it.", LogLevel.Info);
 
             _databaseRead = Task.Run(() =>
             {
@@ -748,7 +723,7 @@ namespace CAIME
             if (failure != null)
             {
                 LoggerViewModel.Log($"Reading the database through RPFM failed: {failure.Message}\n\n" +
-                    "The map can't be edited, saved or processed this session. Fix that, then reopen the project.",
+                    "The map can still be edited and saved, but not processed or validated this session. Fix that, then reopen the project.",
                     LogLevel.ErrorMessageBox);
                 return false;
             }
@@ -758,7 +733,7 @@ namespace CAIME
                 return false;
             }
 
-            LoggerViewModel.Log("RPFM database tables read successfully. Editing, saving and processing are now available.", LogLevel.Info);
+            LoggerViewModel.Log("RPFM database tables read successfully. Processing and validation are now available.", LogLevel.Info);
             OnDatabaseLoaded?.Invoke(this, new ProjectEventArgs(project));
             return true;
         }
@@ -798,6 +773,9 @@ namespace CAIME
 
             LoggerViewModel.Log($"Campaign map has been successfully renamed from {oldName} to {newName}", LogLevel.Info);
             OnMapRenamed?.Invoke(this, new ProjectEventArgs(Project));
+
+            // The database holds only the regions campaign_map_regions puts on the old name.
+            ReloadDatabase();
 
             return true;
         }

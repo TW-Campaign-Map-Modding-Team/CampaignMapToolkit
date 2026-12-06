@@ -12,7 +12,6 @@ namespace CAIME
         public const string TABLE_CAMPAIGN_MAP_SETTLEMENTS          = "campaign_map_settlements";
         public const string TABLE_CAMPAIGN_MAP_SLOTS                = "campaign_map_slots";
         public const string TABLE_CAMPAIGN_MAPS                     = "campaign_maps";
-        public const string TABLE_CAMPAIGNS                         = "campaigns";
         public const string TABLE_CLIMATES                          = "climates";
         public const string TABLE_REGIONS                           = "regions";
         public const string TABLE_REGIONS_TO_PROVINCES              = "region_to_province_junctions";

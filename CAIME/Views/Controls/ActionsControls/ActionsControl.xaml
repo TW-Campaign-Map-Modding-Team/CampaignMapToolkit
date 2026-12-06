@@ -73,6 +73,7 @@
                 Padding="5 3"
                 Margin="2 4 2 0"
                 Click="Validate_Click"
+                IsEnabled="{Binding IsValidateEnabled}"
                 Style="{StaticResource DarkButton}" />
 
         </Grid>

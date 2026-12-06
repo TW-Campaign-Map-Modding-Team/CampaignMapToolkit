@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CAIME.Pathfinding;
@@ -57,6 +58,8 @@ namespace CAIME.Validators
                     Interlocked.Exchange(ref failed, 1);
                 }
             }
+
+            WarnOnPharaohIndexMismatch(mapHexFile, project.Database);
 
             var hexCountPerRegion    = new int[regionsCount];
             var seaRegionAdjacencies = new HashSet<int>[regionsCount];
@@ -202,6 +205,45 @@ namespace CAIME.Validators
             }
 
             return failed == 0;
+        }
+
+        /// <summary>
+        /// Pharaoh's campaign_map_regions has an <c>index</c> column, which CA keeps equal to the
+        /// region's place in map.hex: in the combined list where the map has one (phar_combi,
+        /// 408/408), otherwise in the land list followed by the sea list (phar_main, 214/214). Its
+        /// builder ignores the column and whether the game reads it is unknown, so a mismatch is
+        /// only a warning.
+        /// </summary>
+        private static void WarnOnPharaohIndexMismatch(MapHexFile mapHexFile, DatabaseViewModel database)
+        {
+            // Pharaoh maps only, in either layout. Only Pharaoh's schema has the column anyway.
+            if (mapHexFile.GameName != "phar")
+            {
+                return;
+            }
+
+            IEnumerable<string> mapOrder = mapHexFile.CombinedRegionOrder;
+            if (mapOrder == null)
+            {
+                mapOrder = mapHexFile.LandRegions.Concat(mapHexFile.SeaRegions);
+            }
+
+            var placeByKey = new Dictionary<string, int>();
+            foreach (var key in mapOrder)
+            {
+                if (mapHexFile.LandRegions.Contains(key) || mapHexFile.SeaRegions.Contains(key))
+                {
+                    placeByKey[key] = placeByKey.Count;
+                }
+            }
+
+            foreach (var region in database.CachedRegions)
+            {
+                if (region.Index.HasValue && placeByKey.TryGetValue(region.Key, out var place) && place != region.Index.Value)
+                {
+                    LoggerViewModel.Log($"Regions validation: '{region.Key}' is region {place + 1} in map.hex but has index {region.Index + 1} in {Constants.TABLE_CAMPAIGN_MAP_REGIONS}. CA keeps the two equal.", LogLevel.Warning);
+                }
+            }
         }
 
         /// <summary>
