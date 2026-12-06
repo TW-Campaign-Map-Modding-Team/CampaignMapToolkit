@@ -83,7 +83,7 @@ When you open a project, CAIME reads these tables through RPFM from the game's p
 | `region_to_province_junctions` | Which province each region belongs to |
 | `campaign_map_areas_of_interest` | *(Three Kingdoms and Warhammer 3 only)* Areas of interest |
 
-> **Row order doesn't matter.** CAIME matches database rows to the map's regions by key, so the rows can be in any order. The map's own region order comes from map.hex: land regions, then sea regions, each sorted by key, which CAIME keeps whenever you add or rename a region. Pharaoh Dynasties maps keep the order they have instead, and `campaign_map_regions.index` must match it (see the Pharaoh section of the guide to modifying an existing map).
+> **Row order doesn't matter.** CAIME matches database rows to the map's regions by key, so the rows can be in any order. The map's own region order comes from map.hex: land regions, then sea regions, each sorted by key, which CAIME keeps whenever you add or rename a region. Pharaoh Dynasties maps keep the order they have instead. In both Pharaoh formats `campaign_map_regions.index` must match the map's order, and CAIME never changes it for you (see the Pharaoh section of the guide to modifying an existing map).
 
 ---
 

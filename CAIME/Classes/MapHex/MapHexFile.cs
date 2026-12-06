@@ -116,13 +116,20 @@ namespace CAIME
         public string                       GameName                { get; private set; }
 
         /// <summary>
+        /// Whether the database numbers this map's regions: Pharaoh's campaign_map_regions, and only
+        /// Pharaoh's, has an <c>index</c> column giving each region's place in map.hex (base Pharaoh
+        /// and Dynasties alike). CAIME never writes the database, so after a region change the
+        /// modder renumbers the column, and the Regions validator warns until they have.
+        /// </summary>
+        public bool                         RegionsNumberedByDatabase => GameName == "phar";
+
+        /// <summary>
         /// Whether this map keeps its regions in the order they are in, never sorting them. True for
-        /// Pharaoh Dynasties maps (the combined region list), whose campaign_map_regions.index gives
-        /// each region's place in map.hex and whose own maps are not in alphabetical order: a new
-        /// region goes at the end, a renamed one keeps its place, a deleted one drops out, and the
-        /// modder renumbers the index column to match. Every other map lists its land regions, then
-        /// its sea regions, each in alphabetical (ordinal) order as CA's files do, and CAIME keeps
-        /// it that way (see <see cref="SortRegions"/>).
+        /// Pharaoh Dynasties maps (the combined region list), whose own maps are not in alphabetical
+        /// order: a new region goes at the end, a renamed one keeps its place, a deleted one drops
+        /// out. Every other map, base Pharaoh's included, lists its land regions, then its sea
+        /// regions, each in alphabetical (ordinal) order as CA's files do, and CAIME keeps it that
+        /// way (see <see cref="SortRegions"/>).
         /// </summary>
         public bool                         KeepsRegionOrder        => MinorFileVersion == FAKE_DYNASTIES_MINOR_VER;
         public string                       CampaignMapName         { get; private set; }

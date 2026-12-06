@@ -208,24 +208,29 @@ namespace CAIME.Validators
         }
 
         /// <summary>
-        /// Pharaoh Dynasties' campaign_map_regions has an <c>index</c> column, which CA keeps equal to
-        /// the region's place in map.hex's combined region list (phar_combi, 408/408). CAIME never
-        /// re-orders such a map (see <see cref="MapHexFile.KeepsRegionOrder"/>), so after regions are
-        /// added or removed the modder renumbers the column, and this warns until they have. The
+        /// Pharaoh's campaign_map_regions has an <c>index</c> column, which CA keeps equal to the
+        /// region's place in map.hex: in the combined list on Dynasties maps (phar_combi, 408/408),
+        /// otherwise in the land list followed by the sea list (phar_main, 214/214). CAIME never
+        /// writes the database (see <see cref="MapHexFile.RegionsNumberedByDatabase"/>), so after a
+        /// region change the modder renumbers the column, and this warns until they have. The
         /// builder ignores the column and whether the game reads it is unknown, so a mismatch is
         /// only a warning.
         /// </summary>
         private static void WarnOnPharaohIndexMismatch(MapHexFile mapHexFile, DatabaseViewModel database)
         {
-            // Only maps that keep their region order (Pharaoh Dynasties) are checked: every other
-            // map is kept sorted, whatever the database says.
-            if (mapHexFile.KeepsRegionOrder == false)
+            if (mapHexFile.RegionsNumberedByDatabase == false)
             {
                 return;
             }
 
+            IEnumerable<string> mapOrder = mapHexFile.CombinedRegionOrder;
+            if (mapOrder == null)
+            {
+                mapOrder = mapHexFile.LandRegions.Concat(mapHexFile.SeaRegions);
+            }
+
             var placeByKey = new Dictionary<string, int>();
-            foreach (var key in mapHexFile.CombinedRegionOrder)
+            foreach (var key in mapOrder)
             {
                 if (mapHexFile.LandRegions.Contains(key) || mapHexFile.SeaRegions.Contains(key))
                 {
