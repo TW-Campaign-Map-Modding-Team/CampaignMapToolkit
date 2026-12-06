@@ -193,9 +193,12 @@ namespace CAIME
 
         // Only this map's regions. Their order means nothing: the map.hex decides region order, and
         // everything that needs a region's row finds it by key.
-        private void CacheRegions(GameTemplate game)
+        private void CacheRegions()
         {
             CachedRegions.Clear();
+
+            // Pharaoh's campaign_map_regions has an index column; no other game's does.
+            var hasIndex = table_campaign_map_regions.Columns.Contains("index");
 
             foreach (DataRow region in table_regions.Rows)
             {
@@ -215,7 +218,7 @@ namespace CAIME
                     Key     = key,
                     IsSea   = region.Field<bool>("is_sea"),
                     Colour  = Utility.ToRgba(r, g, b),
-                    Index   = game == GameTemplate.Pharaoh_Dynasties ? campaign_map_region.Field<int>("index") - 1 : -1,
+                    Index   = hasIndex ? campaign_map_region.Field<int>("index") - 1 : -1,
                 });
             }
         }
@@ -404,7 +407,7 @@ namespace CAIME
 
         private void CacheData(GameTemplate game)
         {
-            CacheRegions(game);
+            CacheRegions();
             CacheGroundTypes();
             CacheClimates();
             CacheAttritions();
@@ -420,7 +423,7 @@ namespace CAIME
             {
                 case Constants.TABLE_CAMPAIGN_MAP_REGIONS:
                 case Constants.TABLE_REGIONS:
-                    CacheRegions(game);
+                    CacheRegions();
                     return true;
                 case Constants.TABLE_CAMPAIGN_GROUND_TYPES:
                     CacheGroundTypes();

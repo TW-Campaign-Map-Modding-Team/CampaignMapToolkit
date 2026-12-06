@@ -207,8 +207,8 @@ namespace CAIME.Validators
         }
 
         /// <summary>
-        /// Pharaoh Dynasties' campaign_map_regions has an <c>index</c> column, which CA keeps equal
-        /// to the region's place in map.hex's combined list. Its builder ignores the column and
+        /// Pharaoh's campaign_map_regions has an <c>index</c> column, which CA keeps equal to the
+        /// region's place in map.hex's combined list (checked on phar_combi, 408/408). Its builder ignores the column and
         /// whether the game reads it is unknown, so a mismatch is only a warning.
         /// </summary>
         private static void WarnOnPharaohIndexMismatch(MapHexFile mapHexFile, DatabaseViewModel database)
