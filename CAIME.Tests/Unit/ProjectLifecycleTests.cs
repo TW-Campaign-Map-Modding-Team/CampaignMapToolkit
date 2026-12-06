@@ -131,7 +131,6 @@ namespace CAIME.Tests.Unit
             var project = manager.Open(CreateMap());
 
             Assert.IsNotNull(project, "Precondition: the map should open.");
-            Assert.IsFalse(manager.IsReadingDatabase, "No read may be started without an RPFM path.");
             Assert.IsFalse(manager.WaitForDatabase(), "With nothing read, no database is loaded.");
             Assert.IsFalse(project.IsDatabaseLoaded, "No database can have been loaded.");
             Assert.IsFalse(loaded, "OnDatabaseLoaded must not be raised.");
@@ -267,10 +266,9 @@ namespace CAIME.Tests.Unit
             new ProjectManager().CloseProject();
         }
 
-        // No game's map is saved without its database: Pharaoh Dynasties' map.hex is written in the
-        // database's region order, and every game follows the same rule.
+        // Saving needs no database: every game's map.hex keeps its own region order.
         [TestMethod]
-        public void ManagerSave_WithoutTheDatabase_WritesNothing()
+        public void ManagerSave_WithoutTheDatabase_SavesTheMap()
         {
             var manager = new ProjectManager();
             Assert.IsNotNull(manager.Open(CreateMap()), "Precondition: the map should open.");
@@ -288,8 +286,8 @@ namespace CAIME.Tests.Unit
                 Flags          = SaveParameters.SaveFlags.MapHexFile,
             });
 
-            Assert.IsFalse(File.Exists(Path.Combine(sideDir, "autosave.hex")), "The map must not be saved without its database.");
-            Assert.IsTrue(manager.Project.HasUnsavedChanges, "A refused save must leave the changes unsaved.");
+            Assert.IsTrue(File.Exists(Path.Combine(sideDir, "autosave.hex")), "The map must be saved without its database.");
+            Assert.IsTrue(manager.Project.HasUnsavedChanges, "An auto-save must leave the changes unsaved.");
         }
 
         // A save to a different name or location is a "save as": the project follows the file.

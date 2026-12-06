@@ -94,11 +94,13 @@ namespace CAIME
         private Project project;
 
         /// <summary>
-        /// Whether the map can be changed: once the editor is initialised and the project's database
-        /// is loaded, whichever comes last. A map can't be saved without its database (see
-        /// ProjectManager.Save), so it can't be changed without it either.
+        /// Whether the map can be changed and saved: once the editor is initialised. Neither needs the
+        /// database, which is read through RPFM in the background meanwhile.
         /// </summary>
-        public bool IsEditingEnabled => project != null && project.IsDatabaseLoaded && currentState is InitialisedState;
+        public bool IsEditingEnabled => project != null && currentState is InitialisedState;
+
+        /// <summary>Whether the steps that read the database can run: once it is loaded, as well.</summary>
+        public bool IsDatabaseStepEnabled => IsEditingEnabled && project.IsDatabaseLoaded;
 
         #region Sidebar properties
         private bool isBackImgSliderEnabled;
@@ -716,17 +718,19 @@ namespace CAIME
             UpdateDatabaseItems();
         }
 
-        // Editing, saving and the steps that read the database wait for the database.
+        // Only the steps that read the database wait for it.
         private void UpdateDatabaseItems()
         {
-            var enabled = IsEditingEnabled;
+            var editing = IsEditingEnabled;
 
-            IsToolbarEnabled                = enabled;
-            IsSidebarEnabled                = enabled;
-            IsSaveItemEnabled               = enabled;
-            IsResizeEnabled                 = enabled;
-            IsRenameMapEnabled              = enabled;
-            IsImportLayerDataEnabled        = enabled;
+            IsToolbarEnabled                = editing;
+            IsSidebarEnabled                = editing;
+            IsSaveItemEnabled               = editing;
+            IsResizeEnabled                 = editing;
+            IsRenameMapEnabled              = editing;
+            IsImportLayerDataEnabled        = editing;
+
+            var enabled = IsDatabaseStepEnabled;
 
             IsProcessMapDataEnabled         = enabled;
             IsExportPathfindingEnabled      = enabled;

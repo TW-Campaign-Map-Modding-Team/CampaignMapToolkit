@@ -329,6 +329,33 @@ namespace CAIME.Tests.Unit
             Assert.AreEqual(2, reloaded.HexData[2].RegionId, "hex 2 region index");
         }
 
+        // Dynasties keeps its combined region list in the file's own order, with no database: a
+        // renamed region keeps its place though the land list re-sorts, and an added one goes last.
+        [TestMethod]
+        public void DynastiesMap_SavesInTheFilesOwnRegionOrder()
+        {
+            MapHexFile.CreateMapHex(_dir, "map", "phar", "dynasties_campaign", 4, 4, 0x14);
+
+            var map = Load("map");
+            map.LandRegions.AddRange(new[] { "land_b", "land_c" });
+            map.SeaRegions.AddRange(new[] { "sea_a" });
+            map.HexData[0].RegionId = 0;
+            Assert.IsTrue(map.Save(_dir, "map"), "First save returned false.");
+
+            map = Load("map");
+            CollectionAssert.AreEqual(new[] { "land_b", "land_c", "sea_a" }, map.CombinedRegionOrder, "Precondition");
+
+            var editor = new MapHexEditor(map, null);
+            Assert.IsTrue(editor.RenameRegion("land_b", "land_z"), "Rename failed.");
+            editor.CreateNewRegion("land_a", false);
+            Assert.IsTrue(map.Save(_dir, "map"), "Second save returned false.");
+
+            var reloaded = Load("map");
+            CollectionAssert.AreEqual(new[] { "land_z", "land_c", "sea_a", "land_a" }, reloaded.CombinedRegionOrder,
+                "The renamed region must keep its place and the new one go last.");
+            Assert.AreEqual("land_z", reloaded.GetRegionName(reloaded.HexData[0].RegionId), "hex 0 region");
+        }
+
         [TestMethod]
         public void Load_UnsupportedMinorVersion_ReturnsFalse()
         {
@@ -374,7 +401,7 @@ namespace CAIME.Tests.Unit
             map.SetDirty();
             Assert.IsTrue(map.IsDirty, "SetDirty did not mark the map dirty.");
 
-            Assert.IsTrue(map.Save(_dir, "autosave", combinedRegionOrder: null, clearDirtyFlag: false));
+            Assert.IsTrue(map.Save(_dir, "autosave", clearDirtyFlag: false));
             Assert.IsTrue(map.IsDirty, "An auto-save must leave unsaved changes flagged.");
 
             Assert.IsTrue(map.Save(_dir, "map"));

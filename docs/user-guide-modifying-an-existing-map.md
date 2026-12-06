@@ -745,13 +745,12 @@ To view validator output, open the Logger panel with **Tools → Show Logger** (
 
 **The Pharaoh Dynasties region index system:**
 
-Pharaoh Dynasties stores all regions (land and sea together) in a single combined list sorted by an `index` number. This index is stored in the `campaign_map_regions` table, which CAIME reads through RPFM, and must be kept in sync with the binary map file. Vanilla Pharaoh maps store land and sea regions separately, like every other game, and don't need these steps.
+Pharaoh Dynasties stores all regions (land and sea together) in a single combined list in the binary map file. CA keeps each region's `index` in `campaign_map_regions` equal to its place in that list. Vanilla Pharaoh maps store land and sea regions separately, like every other game, and don't need these steps.
 
-Every time you **add, remove, or reorder** regions for a Pharaoh Dynasties map, you must:
+CAIME saves the combined list in the order the file already had: a renamed region keeps its place, a deleted one drops out, and a new one goes at the end. So every time you **add, remove or rename** regions for a Pharaoh Dynasties map:
 
-1. Update the `index` values in `campaign_map_regions` in your mod.
-2. The convention is: **land regions first (1, 2, 3…), then sea regions**, all numbered sequentially with no gaps.
-3. Reload the map in CAIME after updating the indices. CAIME checks them on load: if they don't match the binary file, the map opens, but its database isn't loaded, so it stays view-only: it can't be edited, saved or processed.
+1. Update the `index` values in `campaign_map_regions` in your mod to match: each region's place in the map's list, counting from 1, with no gaps.
+2. Reload the map in CAIME and run **Validate → Regions**. It warns about every region whose `index` differs from its place in the map, and says which number it should have.
 
 **Example — adding a new land region to an existing Pharaoh Dynasties map:**
 
@@ -763,14 +762,14 @@ region        is_sea   index            region           is_sea   index
 region_egypt  land     1                region_egypt     land     1
 region_nubia  land     2                region_nubia     land     2
 region_nile   land     3                region_nile      land     3
-region_coast  sea      4      ──────►   region_sinai     land     4   ← NEW
-region_medsea sea      5                region_coast     sea      5   ← updated
-                                        region_medsea    sea      6   ← updated
+region_coast  sea      4      ──────►   region_coast     sea      4
+region_medsea sea      5                region_medsea    sea      5
+                                        region_sinai     land     6   ← NEW
 ```
 
-The sea region indices must shift up to make room for the new land region. Every `index` value must be updated, not just the new one.
+The new region goes at the end of the map's list, so only it needs a new `index`. Deleting a region is the other way round: every region after it moves up one place, and their `index` values must follow.
 
-> **CAIME never writes to the database.** You must make all index corrections manually in your mod, then reload the map. If CAIME reports a region index mismatch, the `index` values in your mod don't match the binary map file — correct them and reload.
+> **CAIME never writes to the database.** You make all index corrections in your mod, then reload the map. A mismatch is only a warning: the map_data builder ignores `index`, and whether the game reads it is not known.
 
 ---
 
@@ -866,8 +865,8 @@ The sea region indices must shift up to make room for the new land region. Every
 - **"I moved a land region's boundary and now the Regions validator says it is split into disconnected areas."**
   A land region whose hexes form two isolated blobs (e.g., an island and a mainland both belonging to the same region) is a known startpos bug. Sea regions can legitimately be split (e.g., a sea region that wraps around a peninsula), but land regions should be contiguous. Repaint one of the isolated blobs to belong to a different region.
 
-- **"My Pharaoh Dynasties map worked fine, but after I added a region it opens view-only."**
-  CAIME verifies the `index` values in `campaign_map_regions` against the binary map file on every load. If they are out of sync, the database isn't loaded, so the map can't be edited, saved or processed. In your mod, fix the index values in `campaign_map_regions` (land regions first, sequential, no gaps), save the pack, and reload the map. If you need to know what order the binary file expects, restore an earlier backup from your `Projects\[MapName]\` folder and compare.
+- **"After I added a region to my Pharaoh Dynasties map, the Regions validator warns about its index."**
+  The `index` values in `campaign_map_regions` no longer match the map's combined region list, where CAIME put the new region last. The warning names each region with its place in the map: set each region's `index` in your mod to that number, save the pack, and reload the map.
 
 - **"A sea region is adjacent to more than 9 land regions and the Regions validator is flagging it."**
   This is a soft limit for AI pathfinding performance — a sea region touching more than 9 land regions causes a significant slowdown in the game's AI calculations **when the campaign features horde factions**. Split the sea region into two smaller sea regions. The validator treats more than 5 adjacencies as an informational note and more than 9 as an error.

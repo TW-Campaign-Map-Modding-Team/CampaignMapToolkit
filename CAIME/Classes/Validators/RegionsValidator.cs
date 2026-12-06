@@ -58,6 +58,8 @@ namespace CAIME.Validators
                 }
             }
 
+            WarnOnPharaohIndexMismatch(mapHexFile, project.Database);
+
             var hexCountPerRegion    = new int[regionsCount];
             var seaRegionAdjacencies = new HashSet<int>[regionsCount];
             var hasLandNeighbor      = new bool[landRegionsCount];
@@ -202,6 +204,37 @@ namespace CAIME.Validators
             }
 
             return failed == 0;
+        }
+
+        /// <summary>
+        /// Pharaoh Dynasties' campaign_map_regions has an <c>index</c> column, which CA keeps equal
+        /// to the region's place in map.hex's combined list. Its builder ignores the column and
+        /// whether the game reads it is unknown, so a mismatch is only a warning.
+        /// </summary>
+        private static void WarnOnPharaohIndexMismatch(MapHexFile mapHexFile, DatabaseViewModel database)
+        {
+            var combinedOrder = mapHexFile.CombinedRegionOrder;
+            if (combinedOrder == null)
+            {
+                return;
+            }
+
+            var placeByKey = new Dictionary<string, int>(combinedOrder.Count);
+            foreach (var key in combinedOrder)
+            {
+                if (mapHexFile.LandRegions.Contains(key) || mapHexFile.SeaRegions.Contains(key))
+                {
+                    placeByKey[key] = placeByKey.Count;
+                }
+            }
+
+            foreach (var region in database.CachedRegions)
+            {
+                if (region.Index >= 0 && placeByKey.TryGetValue(region.Key, out var place) && place != region.Index)
+                {
+                    LoggerViewModel.Log($"Regions validation: '{region.Key}' is region {place + 1} in map.hex but has index {region.Index + 1} in {Constants.TABLE_CAMPAIGN_MAP_REGIONS}. CA keeps the two equal.", LogLevel.Warning);
+                }
+            }
         }
 
         /// <summary>

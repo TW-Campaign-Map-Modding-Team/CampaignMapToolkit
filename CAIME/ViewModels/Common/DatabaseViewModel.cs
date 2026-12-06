@@ -52,7 +52,7 @@ namespace CAIME
         }
 
         /// <param name="preparedTables">The tables read through RPFM, with their schemas, keyed by table name.</param>
-        public bool Initialise(GameTemplate game, string projectPath, MapHexFile mapHexFile, IReadOnlyDictionary<string, Rpfm.RpfmTable> preparedTables)
+        public void Initialise(GameTemplate game, MapHexFile mapHexFile, IReadOnlyDictionary<string, Rpfm.RpfmTable> preparedTables)
         {
             ShutDown();
 
@@ -64,13 +64,6 @@ namespace CAIME
             DataSet.AcceptChanges();
 
             CacheData(game);
-
-            if (!VerifyRegionIndices(game, mapHexFile))
-            {
-                return false;
-            }
-
-            return true;
         }
 
         private void ResetDatabase()
@@ -196,109 +189,34 @@ namespace CAIME
 
         public DataTable GetTable(string name) => DataSet.Tables[name];
 
-        public IReadOnlyList<string> GetCombinedRegionOrder()
-        {
-            if (CachedRegions == null || CachedRegions.Count == 0)
-                return null;
-
-            var ordered = new List<DBRegion>(CachedRegions);
-            ordered.Sort((a, b) => a.Id.CompareTo(b.Id));
-
-            var names = new List<string>(ordered.Count);
-            foreach (var region in ordered)
-                names.Add(region.Key);
-
-            return names;
-        }
         public bool HasUnsavedChanges() => false;
 
+        // Only this map's regions. Their order means nothing: the map.hex decides region order, and
+        // everything that needs a region's row finds it by key.
         private void CacheRegions(GameTemplate game)
         {
             CachedRegions.Clear();
 
-            // First cache only land regions
-            foreach (DataRow dr in table_regions.Rows)
+            foreach (DataRow region in table_regions.Rows)
             {
-                var key = dr.Field<string>("key");
-                var pkey = new string[] { _campaignMapName, key };
-                var campaign_map_region = table_campaign_map_regions.Rows.Find(pkey);
+                var key = region.Field<string>("key");
+                var campaign_map_region = table_campaign_map_regions.Rows.Find(new[] { _campaignMapName, key });
                 if (campaign_map_region == null)
                 {
                     continue;
                 }
 
-                //var map = campaign_map_region.Field<string>("campaign_map");
-                //if (map != campaign_map)
-                //    continue;
-
-                var region = dr;
-                var is_sea = region.Field<bool>("is_sea");
-                if (is_sea == true)
-                {
-                    continue;
-                }
-
-                var id = CachedRegions.Count;
                 var r = (byte)region.Field<int>("r");
                 var g = (byte)region.Field<int>("g");
                 var b = (byte)region.Field<int>("b");
-                var colour = Utility.ToRgba(r, g, b);
 
-                var dbRegion = new DBRegion()
+                CachedRegions.Add(new DBRegion()
                 {
-                    Id = id,
-                    Key = key,
-                    IsSea = is_sea,
-                    Colour = colour,
-                };
-
-                if (game == GameTemplate.Pharaoh_Dynasties)
-                {
-                    dbRegion.Id = campaign_map_region.Field<int>("index") - 1;
-                }
-
-                CachedRegions.Add(dbRegion);
-            }
-
-            // Then cache only sea regions
-            foreach (DataRow dr in table_regions.Rows)
-            {
-                var key = dr.Field<string>("key");
-                var pkey = new string[] { _campaignMapName, key };
-                var campaign_map_region = table_campaign_map_regions.Rows.Find(pkey);
-                if (campaign_map_region == null)
-                {
-                    continue;
-                }
-
-                var region = dr;
-                var is_sea = region.Field<bool>("is_sea");
-                if (is_sea == false)
-                {
-                    continue;
-                }
-
-                var id = CachedRegions.Count;
-                // var key     = region.Field<string>("key");
-                var r = (byte)region.Field<int>("r");
-                var g = (byte)region.Field<int>("g");
-                var b = (byte)region.Field<int>("b");
-                var colour = Utility.ToRgba(r, g, b);
-
-                var dbRegion = new DBRegion()
-                {
-                    Id = id,
-                    Key = key,
-                    IsSea = is_sea,
-                    Colour = colour,
-                };
-
-                if (game == GameTemplate.Pharaoh_Dynasties)
-                {
-                    dbRegion.Id = campaign_map_region.Field<int>("index") - 1;
-                }
-
-                CachedRegions.Add(dbRegion);
+                    Key     = key,
+                    IsSea   = region.Field<bool>("is_sea"),
+                    Colour  = Utility.ToRgba(r, g, b),
+                    Index   = game == GameTemplate.Pharaoh_Dynasties ? campaign_map_region.Field<int>("index") - 1 : -1,
+                });
             }
         }
 
@@ -494,22 +412,6 @@ namespace CAIME
             CacheCampaignName();
             CacheRoadCosts();
             CacheRegionsToProvinces();
-        }
-
-        private bool VerifyRegionIndices(GameTemplate game, MapHexFile mapHexFile)
-        {
-            if (game != GameTemplate.Pharaoh_Dynasties)
-            {
-                return true;
-            }
-
-            var expectedCombinedIds = new Dictionary<string, int>(CachedRegions.Count);
-            foreach (var region in CachedRegions)
-            {
-                expectedCombinedIds[region.Key] = region.Id;
-            }
-
-            return mapHexFile.VerifyRegionIndices(expectedCombinedIds);
         }
 
         public bool CacheTableData(GameTemplate game, string tableName)
