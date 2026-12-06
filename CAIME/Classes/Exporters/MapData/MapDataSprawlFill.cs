@@ -26,7 +26,7 @@ namespace CAIME.Exporters
                 {
                     int hexIndex    = row * model.Grid.Width + column;
                     var hex         = model.Map.HexData[hexIndex];
-                    if (hex.RegionId == region && hex.TownSlotIndex >= 0 && IsPlainLand(hex))
+                    if (model.HexRegions[hexIndex] == region && hex.TownSlotIndex >= 0 && IsPlainLand(hex))
                     {
                         return hexIndex;
                     }
@@ -50,7 +50,7 @@ namespace CAIME.Exporters
                 var hex         = hexes[hexIndex];
                 bool isWater    = IsWater(hex);
 
-                if (hex.IsTownSprawl == false || (hex.RegionId != region && isWater == false))
+                if (hex.IsTownSprawl == false || (model.HexRegions[hexIndex] != region && isWater == false))
                 {
                     continue;
                 }

@@ -19,7 +19,21 @@ namespace CAIME.Controls
         public ActionsControlViewModel()
         {
             _swatchValue = INVALID_SWATCH_VALUE;
+
+            AppStateContext.Instance.PropertyChanged += (sender, e) =>
+            {
+                if (e.PropertyName == nameof(AppStateContext.IsDatabaseStepEnabled))
+                {
+                    OnPropertyChanged(nameof(IsValidateEnabled));
+                }
+            };
         }
+
+        /// <summary>
+        /// Whether the active layer can be validated: the layers whose validators compare the map
+        /// against the database wait for it, as the Validate menu does.
+        /// </summary>
+        public bool IsValidateEnabled => ValidatesAgainstDatabase(_layerType) == false || AppStateContext.Instance.IsDatabaseStepEnabled;
 
         public void Initialise(Project project)
         {
@@ -30,6 +44,7 @@ namespace CAIME.Controls
         {
             _layerType = layerType;
             _swatchValue = value;
+            OnPropertyChanged(nameof(IsValidateEnabled));
         }
 
         public void RenameSwatch()
@@ -285,6 +300,11 @@ namespace CAIME.Controls
 
         public void Validate()
         {
+            if (IsValidateEnabled == false)
+            {
+                return;
+            }
+
             switch (_layerType)
             {
                 case LayerType.Regions:
@@ -324,6 +344,15 @@ namespace CAIME.Controls
                     MessageBox.Show("This layer has no validation available.");
                     break;
             }
+        }
+
+        // The layers whose validators read the database.
+        private static bool ValidatesAgainstDatabase(LayerType layerType)
+        {
+            return layerType == LayerType.Regions
+                || layerType == LayerType.Attritions
+                || layerType == LayerType.Climates
+                || layerType == LayerType.GroundTypes;
         }
 
         private static void ShowValidationResult(string layerName, bool isSuccess)

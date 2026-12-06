@@ -22,7 +22,8 @@ namespace CAIME.Exporters
         public List<MapDataRegionLink>[] TraversableOther       { get; }
         public List<MapDataRegionLink>[] NonTraversableOther    { get; }
 
-        public MapDataRegionLinks(MapHexFile map, MapDataGrid grid, MapDataAreas areas, bool[] hasPassableSea)
+        /// <param name="hexRegions">Each hex's region (see <see cref="MapDataModel.HexRegions"/>).</param>
+        public MapDataRegionLinks(int[] hexRegions, MapDataGrid grid, MapDataAreas areas, bool[] hasPassableSea)
         {
             int regionCount     = hasPassableSea.Length;
             TraversableSame     = NewLists(regionCount);
@@ -36,7 +37,6 @@ namespace CAIME.Exporters
             var traversedHexes  = new Dictionary<long, int>();
             var hexTouches      = new List<int>(MapDataGrid.NEIGHBOUR_COUNT);
             var hexTraverses    = new List<int>(MapDataGrid.NEIGHBOUR_COUNT);
-            var hexes           = map.HexData;
 
             for (int region = 0; region < regionCount; ++region)
             {
@@ -49,7 +49,7 @@ namespace CAIME.Exporters
                 for (int row = 0; row < grid.Height; ++row)
                 {
                     int hexIndex    = row * grid.Width + column;
-                    int region      = hexes[hexIndex].RegionId;
+                    int region      = hexRegions[hexIndex];
 
                     hexTouches.Clear();
                     hexTraverses.Clear();
@@ -57,12 +57,12 @@ namespace CAIME.Exporters
                     for (int n = 0; n < MapDataGrid.NEIGHBOUR_COUNT; ++n)
                     {
                         int neighbour = grid.Neighbour(hexIndex, n);
-                        if (neighbour < 0 || hexes[neighbour].RegionId == region)
+                        if (neighbour < 0 || hexRegions[neighbour] == region)
                         {
                             continue;
                         }
 
-                        int other = hexes[neighbour].RegionId;
+                        int other = hexRegions[neighbour];
                         AddOnce(hexTouches, other);
                         if (MapDataAreas.IsTraversable(areas.HexTypes[hexIndex], areas.HexTypes[neighbour]))
                         {

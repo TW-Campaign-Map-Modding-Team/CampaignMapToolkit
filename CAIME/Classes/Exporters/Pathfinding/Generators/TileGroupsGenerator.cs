@@ -79,6 +79,10 @@ namespace CAIME.Pathfinding
             // tile group index for every hex.
             var tileGroupIndices = new int[_mapHexFile.Capacity];
 
+            // A tile group's region is numbered as map_data.esf numbers it, plus one: by its place
+            // in the saved map.hex (CA's phar_combi, whose list mixes land and sea, does so).
+            var regionPlaces = _mapHexFile.SavedRegionPlaces();
+
             for (int hexIndex = 0; hexIndex < _mapHexFile.Capacity; ++hexIndex)
             {
                 var hex = _mapHexFile.HexData[hexIndex];
@@ -88,7 +92,7 @@ namespace CAIME.Pathfinding
                 tileGroupIndices[hexIndex] = GetOrAddTileGroup(
                     tileGroups,
                     hlciAreas[hexIndex],
-                    (ushort)(hex.RegionId + 1));
+                    (ushort)(MapHexFile.SavedRegionPlace(regionPlaces, hex.RegionId) + 1));
             }
 
 #if DEBUG

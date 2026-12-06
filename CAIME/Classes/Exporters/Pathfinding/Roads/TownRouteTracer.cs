@@ -38,6 +38,10 @@ namespace CAIME.Pathfinding.Roads
         private readonly int   _mapWidth;
         private readonly int   _mapHeight;
 
+        // Where each region goes in the saved map.hex: a route's regions are numbered as
+        // map_data.esf numbers them (CA's phar_combi, whose list mixes land and sea, does so).
+        private readonly int[] _regionPlaces;
+
         private readonly List<WalkStep>    _chain                = new List<WalkStep>();
         private readonly int[]             _chainHalfEdgesPerHex;
         private readonly List<TracedRoute> _registered           = new List<TracedRoute>();
@@ -49,6 +53,7 @@ namespace CAIME.Pathfinding.Roads
             _hexes     = map.HexData;
             _mapWidth  = (int)map.MapWidth;
             _mapHeight = (int)map.MapHeight;
+            _regionPlaces = map.SavedRegionPlaces();
 
             _chainHalfEdgesPerHex = new int[_hexes.Length];
         }
@@ -164,6 +169,9 @@ namespace CAIME.Pathfinding.Roads
 
         private void Register(int oneRegion, int otherRegion)
         {
+            oneRegion       = MapHexFile.SavedRegionPlace(_regionPlaces, oneRegion);
+            otherRegion     = MapHexFile.SavedRegionPlace(_regionPlaces, otherRegion);
+
             int source      = Math.Min(oneRegion, otherRegion);
             int destination = Math.Max(oneRegion, otherRegion);
 

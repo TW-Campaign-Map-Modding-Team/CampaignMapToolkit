@@ -18,7 +18,6 @@ Creating a brand-new campaign map in CAIME is a two-part process, similar to sta
 2. [Setting Up the Database in Your Mod](#2-setting-up-the-database-in-your-mod)
    - [regions](#regions)
    - [campaign_map_regions](#campaign_map_regions)
-   - [campaigns](#campaigns)
    - [campaign_map_roads](#campaign_map_roads)
    - [campaign_map_playable_areas](#campaign_map_playable_areas)
    - [campaign_map_areas_of_interest (Three Kingdoms & Warhammer III only)](#campaign_map_areas_of_interest-three-kingdoms--warhammer-iii-only)
@@ -92,9 +91,8 @@ The tables to add rows to for a new map are:
 |---|---|
 | `regions` | Defines any new regions your map introduces, with their RGB colours |
 | `campaign_map_regions` | Links your map name to each of its regions |
-| `campaigns` | Links your campaign name to your map name (needed for road filtering) |
-| `campaign_map_roads` | Road cost entries that reference campaigns using your map |
-| `campaign_map_playable_areas` | Your map's playable area, which **Process → Map Data** builds `map_data.esf` from |
+| `campaign_map_roads` | Road cost entries for your map's campaign |
+| `campaign_map_playable_areas` | Your map's playable area, which **Process → Map Data** builds `map_data.esf` from, and the campaign played on it |
 | `campaign_map_areas_of_interest` | **Three Kingdoms & Warhammer III only** — registers Areas of Interest for your map |
 
 Each table is described in detail below.
@@ -132,25 +130,15 @@ Each table is described in detail below.
 
 ---
 
-### campaigns
-
-**What it is:** Lists all the playable campaigns in the game, each one linked to a campaign map.
-
-**What to add:** If you are creating an entirely new campaign (not replacing an existing one), you will need a new entry that links your campaign name to your map name. If you are modifying or replacing the map of an existing campaign, no changes may be needed here.
-
-CAIME reads this table to figure out which campaigns use your map. This information is then used to filter road costs in the next table.
-
----
-
 ### campaign_map_roads
 
 **What it is:** Defines how much roads speed up unit movement on each campaign map, broken down per campaign. CAIME reads this to show road cost information in the editor.
 
-**What to add:** One record per campaign that uses your map and per road type. The key fields are:
+**What to add:** One record per road type for your map's campaign. CAIME reads only the records whose `campaign` is the `campaign_key` of your map's row in `campaign_map_playable_areas`. The key fields are:
 
 | Field | What to enter |
 |---|---|
-| `campaign` | The campaign name (from the `campaigns` table) that uses your map |
+| `campaign` | Your map's campaign: the `campaign_key` of its `campaign_map_playable_areas` row |
 | `key` | A unique name for this road cost entry |
 | `threshold` | The road density threshold at which this cost applies |
 | `movement_cost` | The movement cost on roads |
@@ -161,7 +149,7 @@ CAIME reads this table to figure out which campaigns use your map. This informat
 
 **What it is:** The area of each campaign map that is playable. **Process → Map Data** builds `map_data.esf` from your map's first row here, and stops with an error if there is none.
 
-**What to add:** One record for your map. Its `index` and `maxx` go into the map data; the game also reads the row itself, so fill in its other columns as the game expects.
+**What to add:** One record for your map. Its `index` and `maxx` go into the map data. Its `campaign_key` names the campaign played on your map: CAIME reads that campaign's road costs from `campaign_map_roads`, and names the lookup image after it. The game also reads the row itself, so fill in its other columns as the game expects.
 
 ---
 
@@ -409,16 +397,18 @@ Warhammer III supports **Areas of Interest** but not **Trade Routes**. As with T
 |---|---|---|
 | **Map format version** | 18 (same as Warhammer group) | 20 |
 | **Layers not available** | Trade Routes, Areas of Interest | Trade Routes, Areas of Interest |
-| **Special DB requirement** | None | CAIME reads `index` in `campaign_map_regions` |
-| **Special region handling** | None | Combined land+sea index (see below) |
+| **Special DB requirement** | None | `index` in `campaign_map_regions` matches the map's region order |
+| **Special region handling** | None | Combined land+sea region list (see below) |
 
-Pharaoh Dynasties uses a unique system for storing regions in the binary map file. Instead of land regions and sea regions being stored separately (as in all other games), **all regions are stored together in a single combined list**, sorted by a numeric index.
+Pharaoh Dynasties uses a unique system for storing regions in the binary map file. Instead of land regions and sea regions being stored separately (as in all other games), **all regions are stored together in a single combined list**.
 
-This has two consequences:
+**1. The `map.hex` decides the order; CAIME keeps it.**
 
-**1. CAIME reads each region's `index` from `campaign_map_regions`.**
+When CAIME saves a Dynasties map it writes the combined list in the order the file already had. A region you rename keeps its place and a region you delete drops out. Regions you add go at the end when you next save the map, land regions first, then sea regions, each group in the order you added them; auto-saves don't fix their places. CAIME does not need the database to save the map. The map_data.esf, dynamic_resources.esf, pathfinding.ppd and trade_routes.ptd CAIME writes number the regions in this same combined order, as CA's own files do.
 
-When adding your regions to your mod, each row needs an `index` value — a whole number starting from 1. CAIME checks them against the order stored in the binary file every time the map opens. If they don't match, the map still opens, but its database isn't loaded: it stays view-only, and can't be edited, saved or processed. The convention is: **land regions first, then sea regions**, each numbered sequentially with no gaps.
+**2. Each region's `index` in `campaign_map_regions` should match that order.**
+
+Each row in your mod needs an `index` value: the region's place in the map's combined list, counting from 1, with no gaps. CA keeps the two equal in its own maps. The map_data builder ignores the column, and whether the game reads it is not known, so CAIME only warns about a mismatch: run **Validate → Regions** and it names every region whose `index` differs from its place in the map, including rows left at 0. Regions with no row in `campaign_map_regions` at all are reported as missing from the database.
 
 | Example | Region type | index |
 |---|---|---|
@@ -428,23 +418,21 @@ When adding your regions to your mod, each row needs an `index` value — a whol
 | `my_map_region_redcoast` | sea | 4 |
 | `my_map_region_medsea` | sea | 5 |
 
-**2. CAIME only reads these index values — it never writes to the database.**
-
-When it saves the map, CAIME writes the regions in the order of their `index` values. If you add, remove, or reorder regions after initial setup, update the `index` values in your mod first, then reload the map in CAIME. CAIME will not correct or repair mismatched indices on its own.
+CAIME never writes to the database: when you add, remove or rename regions, update the `index` values in your mod yourself.
 
 ```
 How Pharaoh Dynasties region order works in CAIME:
 ──────────────────────────────────────────────────────────────────
 
-  campaign_map_regions (your mod)       map.hex binary file
-  ───────────────────────────────       ────────────────────
-  my_map    egypt    index=1            Slot 0: egypt
-  my_map    nubia    index=2     ─────► Slot 1: nubia
-  my_map    nile     index=3            Slot 2: nile
-  my_map    redcoast index=4            Slot 3: redcoast
-  my_map    medsea   index=5            Slot 4: medsea
+  map.hex binary file                   campaign_map_regions (your mod)
+  ────────────────────                  ───────────────────────────────
+  Slot 0: egypt                         my_map    egypt    index=1
+  Slot 1: nubia                  ─────► my_map    nubia    index=2
+  Slot 2: nile                          my_map    nile     index=3
+  Slot 3: redcoast                      my_map    redcoast index=4
+  Slot 4: medsea                        my_map    medsea   index=5
 
-  CAIME reads these indices on load. The database is the source of truth.
+  The map.hex is the source of truth; the indices follow it.
 ```
 
 ---
@@ -464,7 +452,6 @@ CAIME: Settings → Preferences
 STEP 2: In RPFM, in your mod's pack
 ─────────────────────────────────────────────────────────
 Add your map's rows to these tables:
-  ├── campaigns                  (link map to campaign)
   ├── regions                    (define each new region + RGB colour)
   ├── campaign_map_regions       (link regions to your map)
   ├── campaign_map_roads         (road costs per campaign)
@@ -515,8 +502,8 @@ Select a Swatch → Paint on the map canvas
 - **I typed an odd number for the map width and got an error.**
   Map widths must be even numbers (e.g., 512, 1016, 1024). This is a technical requirement of the hex grid layout. Simply increase or decrease your width by 1 to make it even.
 
-- **CAIME says my Pharaoh Dynasties map's region indices don't match, and the map stays view-only.**
-  The `index` values in your mod's `campaign_map_regions` no longer match the order stored in the `map.hex` binary file. In RPFM, correct the `index` values so that land regions are numbered first and sea regions follow, with no gaps, then reload the map in CAIME. If you are unsure what order the binary file expects, restore your last working `map.hex` from the auto-backup folder (`Projects\YourMapName\`) and compare.
+- **The Regions validator says my Pharaoh Dynasties map's region indices don't match.**
+  The `index` values in your mod's `campaign_map_regions` no longer match the order stored in the `map.hex` binary file. The warning names each region with its place in the map; in RPFM, set each region's `index` to that number, then reload the map in CAIME.
 
 - **I added or removed regions — how do I make CAIME reflect the change?**
   Always make region changes in your mod first: add or remove the rows in `regions` and `campaign_map_regions` in RPFM, save the pack, then switch to CAIME and reload the map with **File → Reload** (Ctrl+R). CAIME reads the database on load and will pick up whatever is in the saved pack. It never writes to the database, so changes made only inside CAIME's interface will be lost on the next reload.

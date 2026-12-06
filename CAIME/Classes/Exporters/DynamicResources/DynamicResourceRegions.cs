@@ -218,9 +218,13 @@ namespace CAIME.Exporters
         }
 
         /// <summary>Numbers each region's building levels in walking order and groups their hexes.</summary>
-        /// <param name="keysInWalkOrder">Each region and level, in the walking order of its first hex.</param>
+        /// <param name="keysInWalkOrder">
+        /// Each region and level, in the walking order of its first hex. A region is numbered by its
+        /// place in the saved map.hex, as map_data.esf numbers it (<see cref="MapHexFile.SavedRegionPlaces"/>).
+        /// </param>
         private static Dictionary<GroupKey, List<List<int>>> GroupHexes(MapHexFile map, MapDataGrid grid, int[] hexLevels, out List<GroupKey> keysInWalkOrder)
         {
+            var regionPlaces = map.SavedRegionPlaces();
             keysInWalkOrder = new List<GroupKey>();
             var keyIds      = new Dictionary<GroupKey, int>();
             var hexKeys     = new int[grid.HexCount];
@@ -236,7 +240,7 @@ namespace CAIME.Exporters
                         continue;
                     }
 
-                    var key = new GroupKey { Region = map.HexData[hexIndex].RegionId, Type = hexLevels[hexIndex] };
+                    var key = new GroupKey { Region = MapHexFile.SavedRegionPlace(regionPlaces, map.HexData[hexIndex].RegionId), Type = hexLevels[hexIndex] };
                     if (keyIds.TryGetValue(key, out int keyId) == false)
                     {
                         keyId = keysInWalkOrder.Count;

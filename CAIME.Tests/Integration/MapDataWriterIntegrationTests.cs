@@ -11,7 +11,7 @@ namespace CAIME.Tests.Integration
 {
     /// <summary>
     /// Builds map_data.esf from real Warhammer III map.hex files and compares it with the
-    /// Assembly Kit's own build of each.
+    /// Assembly Kit's own build of each, and Pharaoh's with the game's own files.
     ///
     /// <para>
     /// The data lives outside the repository: set <c>CAIME_MAP_DATA_DIR</c> to a folder of
@@ -42,16 +42,7 @@ namespace CAIME.Tests.Integration
         [TestMethod]
         public void Write_RealMaps_MatchTheAssemblyKitsBuild()
         {
-            var dir = Environment.GetEnvironmentVariable("CAIME_MAP_DATA_DIR");
-            var folders = string.IsNullOrEmpty(dir) || Directory.Exists(dir) == false
-                ? Array.Empty<string>()
-                : Directory.GetDirectories(dir).Where(folder => File.Exists(Path.Combine(folder, "map_data.esf")) && File.Exists(Path.Combine(folder, "map.hex"))).ToArray();
-
-            if (folders.Length == 0)
-            {
-                Assert.Inconclusive("No map_data.esf + map.hex pairs found. Set CAIME_MAP_DATA_DIR to enable this test.");
-            }
-
+            var folders = MapFolders("CAIME_MAP_DATA_DIR");
             var failures = new StringBuilder();
 
             foreach (var folder in folders)
@@ -72,6 +63,52 @@ namespace CAIME.Tests.Integration
             {
                 Assert.Fail(failures.ToString());
             }
+        }
+
+        /// <summary>
+        /// The same for Pharaoh, from <c>CAIME_PHARAOH_MAP_DATA_DIR</c>: CA's phar_combi map_data.esf
+        /// (from the game's packs) with the Dynasties Assembly Kit's map.hex, whose combined region
+        /// list mixes land and sea regions.
+        /// </summary>
+        [TestMethod]
+        public void Write_RealPharaohMaps_MatchTheGamesFiles()
+        {
+            var failures = new StringBuilder();
+
+            foreach (var folder in MapFolders("CAIME_PHARAOH_MAP_DATA_DIR"))
+            {
+                var mapName         = Path.GetFileName(folder);
+                var referencePath   = Path.Combine(folder, "map_data.esf");
+                var reference       = File.ReadAllBytes(referencePath);
+
+                var map = new MapHexFile();
+                Assert.IsTrue(map.Load(Path.Combine(folder, "map.hex")), $"{mapName}: map.hex did not load.");
+
+                var written = PharaohMapDataWriter.Write(map, ReadTheatre(referencePath), BitConverter.ToUInt32(reference, TIMESTAMP_OFFSET));
+                Compare(mapName, reference, written, failures);
+            }
+
+            if (failures.Length > 0)
+            {
+                Assert.Fail(failures.ToString());
+            }
+        }
+
+        // The map folders under the folder an environment variable names that hold both files; the
+        // test is inconclusive without any.
+        private static string[] MapFolders(string variable)
+        {
+            var dir = Environment.GetEnvironmentVariable(variable);
+            var folders = string.IsNullOrEmpty(dir) || Directory.Exists(dir) == false
+                ? Array.Empty<string>()
+                : Directory.GetDirectories(dir).Where(folder => File.Exists(Path.Combine(folder, "map_data.esf")) && File.Exists(Path.Combine(folder, "map.hex"))).ToArray();
+
+            if (folders.Length == 0)
+            {
+                Assert.Inconclusive($"No map_data.esf + map.hex pairs found. Set {variable} to enable this test.");
+            }
+
+            return folders;
         }
 
         private static MapDataTheatre ReadTheatre(string mapDataEsfPath)

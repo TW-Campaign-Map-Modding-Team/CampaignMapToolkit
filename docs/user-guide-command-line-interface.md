@@ -133,7 +133,7 @@ CAIME.exe query --map "C:\maps\my_map\map.hex"
 
 Before any work begins, CAIME checks that a path was given, that it ends in `.hex`, and that the file exists. If not, it stops with an error and does nothing.
 
-The map is then loaded exactly as the editor loads it — including its database, read through RPFM. If the database can't be read you will see a warning: commands that only read the map (querying, layer export) still work, but an edited map can't be saved without its database.
+The map is then loaded exactly as the editor loads it — including its database, read through RPFM. The database is read in the background; only `fill-swatches` waits for it, and fails if it can't be read. Every other command, saving included, works without it.
 
 ### Saving Your Edits
 

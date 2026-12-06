@@ -45,7 +45,17 @@ namespace CAIME.Exporters
         public MapDataAreas         Areas           { get; }
         public bool[]               PassableSea     { get; }
         public MapDataRegionLinks   Links           { get; }
+        /// <summary>
+        /// The regions, in the order the map is saved in (<see cref="MapHexFile.SavedRegionOrder"/>),
+        /// which map_data.esf copies. Every region number in the model counts in this order: the
+        /// land list followed by the sea list, except on a Pharaoh Dynasties map, whose combined
+        /// list mixes the two.
+        /// </summary>
         public List<string>         RegionNames     { get; }
+
+        /// <summary>Each hex's region, numbered as in <see cref="RegionNames"/>; -1 for none.</summary>
+        public int[]                HexRegions      { get; }
+
         public MapDataHexBounds[]   RegionBounds    { get; }
 
         /// <summary>The campaign mask whose copy of the regions this is; null for a game without masks.</summary>
@@ -58,19 +68,30 @@ namespace CAIME.Exporters
             Map         = map;
             Theatre     = theatre;
             Mask        = mask;
-            RegionNames = map.LandRegions.Concat(map.SeaRegions).ToList();
+
+            // The map's region numbers count the land list then the sea list; this is where each
+            // of them goes.
+            _savedOrder = map.SavedRegionIndices();
+            var place   = map.SavedRegionPlaces();
+
+            RegionNames = _savedOrder.Select(map.GetRegionName).ToList();
+            HexRegions  = map.HexData.Select(hex => hex.RegionId < place.Length ? MapHexFile.SavedRegionPlace(place, hex.RegionId) : -1).ToArray();
 
             CheckEveryHexHasARegion();
 
             Grid            = new MapDataGrid((int)map.MapWidth, (int)map.MapHeight);
             Geometry        = new MapDataGeometry(theatre.MaxX, map.MapWidth, map.MapHeight, rounding, theatre.MaxY);
-            Areas           = new MapDataAreas(map, Grid, Geometry, RegionCount, mask);
+            Areas           = new MapDataAreas(map, HexRegions, Grid, Geometry, RegionCount, mask);
             PassableSea     = FindPassableSea();
-            Links           = new MapDataRegionLinks(map, Grid, Areas, PassableSea);
+            Links           = new MapDataRegionLinks(HexRegions, Grid, Areas, PassableSea);
             RegionBounds    = FindRegionBounds();
         }
 
-        public bool IsLandRegion(int region) => region < Map.LandRegions.Count;
+        // Each region's number in the map's land-then-sea count, by its number here.
+        private readonly List<int> _savedOrder;
+
+        /// <summary>Whether the region is in the map's land list rather than its sea list.</summary>
+        public bool IsLandRegion(int region) => _savedOrder[region] < Map.LandRegions.Count;
 
         /// <summary>
         /// A region's world rectangle is the union of its areas' rectangles, not the rectangle of
@@ -96,9 +117,11 @@ namespace CAIME.Exporters
         /// <summary>A region past the end of map.hex's colour list gets <see cref="MapDataContents.UnassignedColour"/>.</summary>
         public uint[] RegionColours()
         {
-            return ColoursFor(Map.LandRegions.Count, Map.ColoursLand.Colours)
+            var landThenSea = ColoursFor(Map.LandRegions.Count, Map.ColoursLand.Colours)
                 .Concat(ColoursFor(Map.SeaRegions.Count, Map.ColoursSea.Colours))
                 .ToArray();
+
+            return _savedOrder.Select(number => landThenSea[number]).ToArray();
         }
 
         private static IEnumerable<uint> ColoursFor(int regionCount, int[] colours)
@@ -111,7 +134,7 @@ namespace CAIME.Exporters
 
         private void CheckEveryHexHasARegion()
         {
-            int unassigned = Map.HexData.Count(hex => hex.RegionId < 0 || hex.RegionId >= RegionCount);
+            int unassigned = HexRegions.Count(region => region < 0);
             if (unassigned > 0)
             {
                 throw new InvalidOperationException($"{unassigned} hexes have no region. Paint a region on every hex before processing map_data.esf.");
@@ -150,7 +173,7 @@ namespace CAIME.Exporters
 
             for (int hexIndex = 0; hexIndex < Grid.HexCount; ++hexIndex)
             {
-                var b       = bounds[Map.HexData[hexIndex].RegionId];
+                var b       = bounds[HexRegions[hexIndex]];
                 int column  = Grid.Column(hexIndex);
                 int row     = Grid.Row(hexIndex);
 

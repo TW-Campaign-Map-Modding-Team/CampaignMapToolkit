@@ -123,7 +123,7 @@ namespace CAIME.Exporters
             esf.WriteInt32(0);
             if (dockHex >= 0)
             {
-                esf.WriteUInt16((ushort)model.Map.HexData[dockHex].RegionId);
+                esf.WriteUInt16((ushort)model.HexRegions[dockHex]);
                 esf.WriteUInt16((ushort)model.Grid.Column(dockHex));
                 esf.WriteUInt16((ushort)model.Grid.Row(dockHex));
             }

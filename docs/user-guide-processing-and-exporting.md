@@ -61,7 +61,7 @@ The database is how CAIME knows things like:
 
 > **Think of it this way:** the game's database is its rulebook. CAIME is the referee who checks your painted map against that rulebook before allowing you to export anything.
 
-The map opens before its database has been read, so you can look around it at once. Until the log says the database has been read, the map can't be edited or saved, and **Map Data**, **Pathfinding data** and **Lookup and Minimap images** stay greyed out. Without an RPFM path, a project opens with no database, and stays view-only.
+The map opens before its database has been read, so you can look around, edit and save it at once. Until the log says the database has been read, **Map Data**, **Pathfinding data** and **Lookup and Minimap images** stay greyed out. Without an RPFM path, a project opens with no database, and they stay greyed out.
 
 > **Assembly Kit:** CAIME doesn't need one. With no Output folder set, processed files go to the Assembly Kit's `working_data` folder instead, and **Assembly Kit Integration** builds Map Data and Dynamic Resources with the Assembly Kit's own builder. Both are legacy features; see [Annex: The Assembly Kit](user-guide-assembly-kit.md).
 
@@ -79,12 +79,11 @@ When you open a project, CAIME reads these tables through RPFM from the game's p
 | `climates` | Climate zone definitions |
 | `campaign_map_attritions` | Attrition effect definitions (terrain_land and terrain_sea only) |
 | `campaign_map_roads` | Road types and movement cost thresholds |
-| `campaigns` | Campaign structure (which campaign uses which map) |
-| `campaign_map_playable_areas` | Your map's playable area, which Map Data is built from |
+| `campaign_map_playable_areas` | Your map's playable area, which Map Data is built from, and its campaign (`campaign_key`) |
 | `region_to_province_junctions` | Which province each region belongs to |
 | `campaign_map_areas_of_interest` | *(Three Kingdoms and Warhammer 3 only)* Areas of interest |
 
-> **The region order matters.** CAIME loads land regions first, then sea regions, in the order they appear in `regions`. Your painted region colours must correspond to the regions in that exact order. If you add or remove regions in your mod, you must reload your project so CAIME can re-synchronise.
+> **Row order doesn't matter.** CAIME matches database rows to the map's regions by key, so the rows can be in any order. The map's own region order comes from map.hex: land regions, then sea regions, each sorted by key, which CAIME keeps whenever you add or rename a region. Pharaoh Dynasties maps keep the order they have instead. In both Pharaoh formats `campaign_map_regions.index` must match the map's order, and CAIME never changes it for you (see the Pharaoh section of the guide to modifying an existing map).
 
 ---
 
@@ -401,7 +400,6 @@ Access all validators from **Tools > Validate**:
 | Message in Logger | What it means | How to fix it |
 |---|---|---|
 | *"There is a mismatch between database regions (count = X) and map.hex regions (count = Y)"* | The number of regions painted on your map does not match the number of regions the database gives your map. | Make sure your mod's or the game's `campaign_map_regions` has entries for exactly the same regions you have painted. Add or remove regions in both places until the counts match. |
-| *"Region names mismatch. DB region key was X. Map.hex region key was Y."* | A region at a specific index has a different name in the database versus the map. The order of regions must be identical between the two. | Re-check the order of regions in your `regions.xml` and `campaign_map_regions.xml` files. |
 | *"Hex has no region set"* | One or more hexes were left without a region assigned. Every single hex on the map must belong to a region. | Paint the region colour onto all unpainted hexes. |
 | *"is split into X disconnected areas. This may lead to startpos processing issues."* | A land region is painted in two or more separate island-like blobs that do not connect. | Repaint the region so it forms one continuous area, or use separate regions for each island. |
 | *"has X adjacent land regions, more than 9 means slowdown due to AI calculations, split it up!"* | A sea region borders too many different land regions. This causes the campaign AI to slow down significantly. | Split the sea region into two or more smaller sea regions. |
