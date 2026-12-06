@@ -227,12 +227,42 @@ namespace CAIME.ViewModels
 
         public void ProcessMapData()
         {
-            _projectManager.ProcessMapDataEsf();
+            if (SaveBeforeProcessing("map_data.esf"))
+            {
+                _projectManager.ProcessMapDataEsf();
+            }
         }
 
         public void ProcessDynamicResources()
         {
-            _projectManager.ProcessDynamicResourcesEsf();
+            if (SaveBeforeProcessing("dynamic_resources.esf"))
+            {
+                _projectManager.ProcessDynamicResourcesEsf();
+            }
+        }
+
+        // These steps build from the saved map.hex, so unsaved edits would be left out: offer to save
+        // first, or not to process. Whether to go ahead; a failed save leaves the map unsaved, which
+        // ProjectManager then refuses.
+        private bool SaveBeforeProcessing(string output)
+        {
+            if (_projectManager.IsProjectOpen == false || _projectManager.Project.HasUnsavedChanges == false)
+            {
+                return true;
+            }
+
+            var answer = MessageBox.Show(
+                $"The map has unsaved changes. {output} is built from the saved map, so they would be left out.\n\n" +
+                "Save the map and process it?",
+                "Unsaved changes", MessageBoxButton.OKCancel, MessageBoxImage.Warning);
+
+            if (answer != MessageBoxResult.OK)
+            {
+                return false;
+            }
+
+            EditorViewModel.SaveProject();
+            return true;
         }
 
         public void GenerateLookupMinimap()
