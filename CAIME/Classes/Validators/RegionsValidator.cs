@@ -216,6 +216,12 @@ namespace CAIME.Validators
         /// </summary>
         private static void WarnOnPharaohIndexMismatch(MapHexFile mapHexFile, DatabaseViewModel database)
         {
+            // Pharaoh maps only, in either layout. Only Pharaoh's schema has the column anyway.
+            if (mapHexFile.GameName != "phar")
+            {
+                return;
+            }
+
             IEnumerable<string> mapOrder = mapHexFile.CombinedRegionOrder;
             if (mapOrder == null)
             {
