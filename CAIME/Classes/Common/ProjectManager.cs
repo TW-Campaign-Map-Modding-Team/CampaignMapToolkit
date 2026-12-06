@@ -774,6 +774,9 @@ namespace CAIME
             LoggerViewModel.Log($"Campaign map has been successfully renamed from {oldName} to {newName}", LogLevel.Info);
             OnMapRenamed?.Invoke(this, new ProjectEventArgs(Project));
 
+            // The database holds only the regions campaign_map_regions puts on the old name.
+            ReloadDatabase();
+
             return true;
         }
 

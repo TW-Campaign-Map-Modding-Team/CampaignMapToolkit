@@ -404,11 +404,11 @@ Pharaoh Dynasties uses a unique system for storing regions in the binary map fil
 
 **1. The `map.hex` decides the order; CAIME keeps it.**
 
-When CAIME saves a Dynasties map it writes the combined list in the order the file already had. A region you rename keeps its place, a region you delete drops out, and a region you add goes at the end. CAIME does not need the database to save the map.
+When CAIME saves a Dynasties map it writes the combined list in the order the file already had. A region you rename keeps its place and a region you delete drops out. Regions you add go at the end when you next save the map, land regions first, then sea regions, each group in alphabetical order; auto-saves don't fix their places. CAIME does not need the database to save the map.
 
 **2. Each region's `index` in `campaign_map_regions` should match that order.**
 
-Each row in your mod needs an `index` value: the region's place in the map's combined list, counting from 1, with no gaps. CA keeps the two equal in its own maps. The map_data builder ignores the column, and whether the game reads it is not known, so CAIME only warns about a mismatch: run **Validate → Regions** and it names every region whose `index` differs from its place in the map.
+Each row in your mod needs an `index` value: the region's place in the map's combined list, counting from 1, with no gaps. CA keeps the two equal in its own maps. The map_data builder ignores the column, and whether the game reads it is not known, so CAIME only warns about a mismatch: run **Validate → Regions** and it names every region whose `index` differs from its place in the map, including rows left at 0. Regions with no row in `campaign_map_regions` at all are reported as missing from the database.
 
 | Example | Region type | index |
 |---|---|---|

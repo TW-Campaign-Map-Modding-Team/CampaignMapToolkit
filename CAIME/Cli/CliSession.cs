@@ -53,8 +53,14 @@ namespace CAIME
                 return null;
             }
 
-            // The database is read in the background once the map is open; only the commands that
-            // need it wait for it.
+            // The database is read in the background once the map is open. Wait for it, so the RPFM
+            // server it starts is never left behind by a session that ends first.
+            if (projectManager.WaitForDatabase() == false)
+            {
+                CliConsole.Warning("The map's database was not read through RPFM, so fill-swatches can't run. " +
+                                   "See the messages above for details.");
+            }
+
             return new CliSession(projectManager);
         }
 
