@@ -124,7 +124,7 @@ Most swatch-based layers (Regions, Attritions, Climates, Areas Of Interest) show
 | **Rename** | Renames the currently selected swatch in the Swatches dropdown. |
 | **Remove** | Deletes the currently selected swatch. |
 | **Cleanup** | Scans the layer and removes any swatches that are not used anywhere on the map. Useful to keep your swatch list tidy after heavy editing. |
-| **Validate** | Runs the validator for the currently active layer (see [Validating a Layer](#validating-a-layer)). Areas Of Interest has no validator, so this button just reports that no validation is available for it. |
+| **Validate** | Runs the validator for the currently active layer (see [Validating a Layer](#validating-a-layer)). Areas Of Interest has no validator, so this button just reports that no validation is available for it. The Regions, Climates, Attritions and Ground Types validators check the map against the database, so on those layers the button stays greyed out until the database has been read. |
 
 ---
 

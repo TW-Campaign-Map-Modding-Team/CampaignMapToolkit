@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Windows;
 
 namespace CAIME
@@ -74,18 +73,18 @@ namespace CAIME
             var list            = isSea ? MapHexFile.SeaRegions    : MapHexFile.LandRegions;
             var colourContainer = isSea ? MapHexFile.ColoursSea     : MapHexFile.ColoursLand;
 
+            // A new region goes at the end of its list; KeepRegionsSorted then moves it to its
+            // alphabetical place unless the map keeps its order.
+            var place = list.Count;
             list.Add(name);
-            list.Sort(StringComparer.Ordinal);
 
             // The combined index in the [land..., sea...] flat space used by hex.RegionId.
             var newRegionIndex = isSea
-                ? list.IndexOf(name) + MapHexFile.LandRegions.Count
-                : list.IndexOf(name);
+                ? place + MapHexFile.LandRegions.Count
+                : place;
 
             // The position within the land-only or sea-only colour array.
-            var colourArrayIndex = isSea
-                ? list.IndexOf(name)
-                : newRegionIndex;
+            var colourArrayIndex = Math.Min(place, colourContainer.Colours.Length);
 
             // Regenerate until we find a colour that is not already in the array. The attempt cap
             // stops the loop spinning forever once the palette is effectively saturated.
@@ -105,7 +104,7 @@ namespace CAIME
             {
                 //The name was added to the region list above; undo that so the lists and the
                 //colour array stay the same length.
-                list.Remove(name);
+                list.RemoveAt(place);
 
                 LoggerViewModel.Log(
                     $"Could not find an unused colour for region '{name}' after {MAX_COLOUR_ATTEMPTS} attempts. " +
@@ -117,6 +116,7 @@ namespace CAIME
             WarnIfPastFileLimit(MapHexFile.LandRegions.Count + MapHexFile.SeaRegions.Count, MapHexFile.REGION_INDEX_BITS, "regions");
 
             this.UpdateRegionIndices(newRegionIndex, ChangeOperation.Create);
+            newRegionIndex = KeepRegionsSorted(name, newRegionIndex);
             OnRegionCreated?.Invoke(this, new CreateRegionEvent(name, newRegionIndex, isSea));
 
             MapHexFile.SetDirty();
@@ -169,13 +169,15 @@ namespace CAIME
             int landRegionIndex = MapHexFile.LandRegions.IndexOf(oldName);
             int seaRegionIndex  = MapHexFile.SeaRegions.IndexOf(oldName);
 
+            if (landRegionIndex != Hex.INVALID_REGION_INDEX || seaRegionIndex != Hex.INVALID_REGION_INDEX)
+            {
+                MapHexFile.RenameInCombinedRegionOrder(oldName, newName);
+            }
+
             if (landRegionIndex != Hex.INVALID_REGION_INDEX)
             {
                 MapHexFile.LandRegions[landRegionIndex] = newName;
-                MapHexFile.LandRegions.Sort(StringComparer.Ordinal);
-
-                var newRegionIndex = MapHexFile.LandRegions.IndexOf(newName);
-                this.UpdateRegionIndices(newRegionIndex, ChangeOperation.Rename, landRegionIndex);
+                var newRegionIndex = KeepRegionsSorted(newName, landRegionIndex);
                 OnRegionRenamed?.Invoke(this, new RenameRegionEvent(oldName, newName, landRegionIndex, newRegionIndex));
 
                 MapHexFile.SetDirty();
@@ -185,10 +187,7 @@ namespace CAIME
             if (seaRegionIndex != Hex.INVALID_REGION_INDEX)
             {
                 MapHexFile.SeaRegions[seaRegionIndex] = newName;
-                MapHexFile.SeaRegions.Sort(StringComparer.Ordinal);
-
-                var newRegionIndex = MapHexFile.SeaRegions.IndexOf(newName) + MapHexFile.LandRegions.Count;
-                this.UpdateRegionIndices(newRegionIndex, ChangeOperation.Rename, seaRegionIndex + MapHexFile.LandRegions.Count);
+                var newRegionIndex = KeepRegionsSorted(newName, seaRegionIndex + MapHexFile.LandRegions.Count);
                 OnRegionRenamed?.Invoke(this, new RenameRegionEvent(oldName, newName, seaRegionIndex, newRegionIndex));
 
                 MapHexFile.SetDirty();
@@ -198,14 +197,27 @@ namespace CAIME
             return false;
         }
 
-        private void UpdateRegionIndices(int regionIndex, ChangeOperation op, int oldRegionIndex = Hex.INVALID_REGION_INDEX)
+        // Every map but a Pharaoh Dynasties one keeps its land and sea regions in alphabetical order
+        // (see MapHexFile.KeepsRegionOrder): after an edit made in place, the lists are sorted again,
+        // hexes and colours moving with their regions. Returns the region's index afterwards.
+        private int KeepRegionsSorted(string name, int regionIndex)
         {
-            if (op == ChangeOperation.Rename && regionIndex == oldRegionIndex)
+            if (MapHexFile.KeepsRegionOrder || MapHexFile.SortRegions() == false)
             {
-                // No actions required
-                return;
+                return regionIndex;
             }
 
+            MapHexFile.RegionMasksNeedRecalculation = true;
+
+            var landIndex = MapHexFile.LandRegions.IndexOf(name);
+            return landIndex != Hex.INVALID_REGION_INDEX
+                ? landIndex
+                : MapHexFile.SeaRegions.IndexOf(name) + MapHexFile.LandRegions.Count;
+        }
+
+        // Shifts the hexes' region ids past a region created or deleted at regionIndex.
+        private void UpdateRegionIndices(int regionIndex, ChangeOperation op)
+        {
             for (int hexIndex = 0; hexIndex < MapHexFile.Capacity; ++hexIndex)
             {
                 var hex = MapHexFile.HexData[hexIndex];
@@ -226,24 +238,6 @@ namespace CAIME
                 if (op == ChangeOperation.Create)
                 {
                     if (hex.RegionId >= regionIndex)
-                    {
-                        hex.RegionId += 1;
-                    }
-                }
-                else
-                if (op == ChangeOperation.Rename)
-                {
-                    if (hex.RegionId == oldRegionIndex)
-                    {
-                        hex.RegionId = regionIndex;
-                    }
-                    else
-                    if (hex.RegionId >= oldRegionIndex && hex.RegionId <= regionIndex)
-                    {
-                        hex.RegionId -= 1;
-                    }
-                    else
-                    if (hex.RegionId >= regionIndex && hex.RegionId <= oldRegionIndex)
                     {
                         hex.RegionId += 1;
                     }

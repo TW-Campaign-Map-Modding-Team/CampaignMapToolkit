@@ -123,12 +123,12 @@ namespace CAIME.Tests.Unit
         [TestMethod]
         public void CreateBmpImage_WritesTheRegionColourUnchangedAfterTheByteOrderSwap()
         {
-            var db = DatabaseWithRegions(
+            var colours = RegionColours(
                 Utility.ToRgba(0xAA, 0xBB, 0xCC, 0xFF));
 
             var hexGrid = new int[4 * 4];   // every hex belongs to region 0
 
-            using (var bitmap = CreateBmpImage(4, 4, 16, 16, hexGrid, db))
+            using (var bitmap = CreateBmpImage(4, 4, 16, 16, hexGrid, colours))
             {
                 var pixel = bitmap.GetPixel(8, 8);
 
@@ -143,13 +143,13 @@ namespace CAIME.Tests.Unit
         [TestMethod]
         public void CreateBmpImage_HexesWithNoRegion_ArePaintedBlack()
         {
-            var db = DatabaseWithRegions(Utility.ToRgba(0xAA, 0xBB, 0xCC, 0xFF));
+            var colours = RegionColours(Utility.ToRgba(0xAA, 0xBB, 0xCC, 0xFF));
 
             var hexGrid = new int[4 * 4];
             for (int i = 0; i < hexGrid.Length; ++i)
                 hexGrid[i] = Hex.INVALID_REGION_INDEX;
 
-            using (var bitmap = CreateBmpImage(4, 4, 16, 16, hexGrid, db))
+            using (var bitmap = CreateBmpImage(4, 4, 16, 16, hexGrid, colours))
             {
                 var pixel = bitmap.GetPixel(8, 8);
 
@@ -163,13 +163,13 @@ namespace CAIME.Tests.Unit
         [TestMethod]
         public void CreateBmpImage_RegionIndexBeyondTheTable_IsPaintedBlackRatherThanThrowing()
         {
-            var db = DatabaseWithRegions(Utility.ToRgba(0xAA, 0xBB, 0xCC, 0xFF));
+            var colours = RegionColours(Utility.ToRgba(0xAA, 0xBB, 0xCC, 0xFF));
 
             var hexGrid = new int[4 * 4];
             for (int i = 0; i < hexGrid.Length; ++i)
                 hexGrid[i] = 99;   // no such region in the database
 
-            using (var bitmap = CreateBmpImage(4, 4, 16, 16, hexGrid, db))
+            using (var bitmap = CreateBmpImage(4, 4, 16, 16, hexGrid, colours))
             {
                 var pixel = bitmap.GetPixel(8, 8);
 
@@ -183,13 +183,13 @@ namespace CAIME.Tests.Unit
         [TestMethod]
         public void CreateTgaImage_BuildsAFull256EntryPaletteFromTheRegionsTable()
         {
-            var db = DatabaseWithRegions(
+            var colours = RegionColours(
                 Utility.ToRgba(0x10, 0x20, 0x30, 0xFF),
                 Utility.ToRgba(0x40, 0x50, 0x60, 0xFF));
 
             var hexGrid = new int[4 * 4];
 
-            var tga = CreateTgaImage(4, 4, 8, 8, hexGrid, db);
+            var tga = CreateTgaImage(4, 4, 8, 8, hexGrid, colours);
 
             Assert.IsNotNull(tga, "CreateTgaImage returned nothing.");
             Assert.AreEqual(8 * 8, tga.ImageOrColorMapArea.ImageData.Length,
@@ -199,7 +199,7 @@ namespace CAIME.Tests.Unit
         [TestMethod]
         public void CreateTgaImage_IndexedImageDataHoldsRegionIndices()
         {
-            var db = DatabaseWithRegions(
+            var colours = RegionColours(
                 Utility.ToRgba(0x10, 0x20, 0x30, 0xFF),
                 Utility.ToRgba(0x40, 0x50, 0x60, 0xFF));
 
@@ -207,7 +207,7 @@ namespace CAIME.Tests.Unit
             for (int i = 0; i < hexGrid.Length; ++i)
                 hexGrid[i] = 1;
 
-            var tga = CreateTgaImage(4, 4, 8, 8, hexGrid, db);
+            var tga = CreateTgaImage(4, 4, 8, 8, hexGrid, colours);
 
             foreach (var index in tga.ImageOrColorMapArea.ImageData)
                 Assert.AreEqual(1, index, "Every pixel of a single-region map must carry that region's index.");
@@ -236,14 +236,34 @@ namespace CAIME.Tests.Unit
                 "Rows must swap top to bottom while each row keeps its own left-to-right order.");
         }
 
-        private static DatabaseViewModel DatabaseWithRegions(params int[] colours)
+        private static int[] RegionColours(params int[] colours) => colours;
+
+        // Rows in an order unlike map.hex's must still give each region its own row's colour.
+        // Painting by position gave land_a's hexes land_b's colour here.
+        [TestMethod]
+        public void RegionColours_FollowTheRegionKeys_NotTheDatabaseRowOrder()
         {
-            var db = new DatabaseViewModel { CachedRegions = new List<DBRegion>() };
+            var map = MapHexHarness.BuildGrid(2, 2);   // regions land_a, land_b, sea_a
+            var db  = new DatabaseViewModel();
 
-            for (int i = 0; i < colours.Length; ++i)
-                db.CachedRegions.Add(new DBRegion { Id = i, Key = $"region_{i}", Colour = colours[i] });
+            db.CachedRegions.Add(new DBRegion { Key = "sea_a",  IsSea = true, Colour = 3 });
+            db.CachedRegions.Add(new DBRegion { Key = "land_b", Colour = 2 });
+            db.CachedRegions.Add(new DBRegion { Key = "land_a", Colour = 1 });
 
-            return db;
+            var colours = (int[])Invoke("RegionColours", map, db);
+
+            CollectionAssert.AreEqual(new[] { 1, 2, 3 }, colours);
+        }
+
+        [TestMethod]
+        public void RegionColours_ARegionWithNoDatabaseRow_FailsTheExport()
+        {
+            var map = MapHexHarness.BuildGrid(2, 2);
+            var db  = new DatabaseViewModel();
+
+            db.CachedRegions.Add(new DBRegion { Key = "land_a", Colour = 1 });
+
+            Assert.IsNull(Invoke("RegionColours", map, db));
         }
 
         private static int[] NearestNeighbour(int[] input, int oldWidth, int oldHeight, int newWidth, int newHeight)
@@ -254,12 +274,12 @@ namespace CAIME.Tests.Unit
             => (int[])Invoke("TransferHexGridToPixelGridUpscale", input, oldWidth, oldHeight, newWidth, newHeight);
 
         private static Bitmap CreateBmpImage(
-            int hexMapWidth, int hexMapHeight, int outWidth, int outHeight, int[] imageData, DatabaseViewModel db)
-            => (Bitmap)Invoke("CreateBmpImage", hexMapWidth, hexMapHeight, outWidth, outHeight, imageData, db);
+            int hexMapWidth, int hexMapHeight, int outWidth, int outHeight, int[] imageData, int[] regionColours)
+            => (Bitmap)Invoke("CreateBmpImage", hexMapWidth, hexMapHeight, outWidth, outHeight, imageData, regionColours);
 
         private static TGASharpLib.TGA CreateTgaImage(
-            int hexMapWidth, int hexMapHeight, int outWidth, int outHeight, int[] imageData, DatabaseViewModel db)
-            => (TGASharpLib.TGA)Invoke("CreateTgaImage", hexMapWidth, hexMapHeight, outWidth, outHeight, imageData, db);
+            int hexMapWidth, int hexMapHeight, int outWidth, int outHeight, int[] imageData, int[] regionColours)
+            => (TGASharpLib.TGA)Invoke("CreateTgaImage", hexMapWidth, hexMapHeight, outWidth, outHeight, imageData, regionColours);
 
         private static object Invoke(string methodName, params object[] args)
         {
