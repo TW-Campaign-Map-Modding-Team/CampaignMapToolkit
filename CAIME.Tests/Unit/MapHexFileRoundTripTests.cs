@@ -381,7 +381,7 @@ namespace CAIME.Tests.Unit
         }
 
         // An auto-save writes the same order, but only a save of the project fixes where regions
-        // added since go, so the order doesn't depend on when auto-saves happened to run.
+        // added since go: land regions first, then sea, whenever the auto-saves happened to run.
         [TestMethod]
         public void DynastiesMap_AutoSave_LeavesNewRegionsFreeToMove()
         {
@@ -393,15 +393,102 @@ namespace CAIME.Tests.Unit
 
             map = Load("map");
             var editor = new MapHexEditor(map, null);
-            editor.CreateNewRegion("land_z", false);
+            editor.CreateNewRegion("sea_s", true);
             Assert.IsTrue(map.Save(_dir, "autosave", clearDirtyFlag: false), "Auto-save returned false.");
-            CollectionAssert.AreEqual(new[] { "land_m", "land_z" }, Load("autosave").CombinedRegionOrder, "Auto-save order");
+            CollectionAssert.AreEqual(new[] { "land_m", "sea_s" }, Load("autosave").CombinedRegionOrder, "Auto-save order");
 
             editor.CreateNewRegion("land_a", false);
             Assert.IsTrue(map.Save(_dir, "map"), "Second save returned false.");
 
-            CollectionAssert.AreEqual(new[] { "land_m", "land_a", "land_z" }, Load("map").CombinedRegionOrder,
-                "Regions added since the last save go at the end, sorted.");
+            CollectionAssert.AreEqual(new[] { "land_m", "land_a", "sea_s" }, Load("map").CombinedRegionOrder,
+                "Regions added since the last save go at the end, land first, then sea.");
+        }
+
+        // CA's phar_combi lists its regions in no alphabetical order. Adding or renaming one used to
+        // sort the whole list and update only that region's hexes, which put about a tenth of the
+        // map's hexes in the wrong region.
+        [TestMethod]
+        public void DynastiesMap_UnsortedRegions_AddAndRenameLeaveEveryHexInItsRegion()
+        {
+            MapHexFile.CreateMapHex(_dir, "map", "phar", "dynasties_campaign", 4, 4, 0x14);
+
+            var map = Load("map");
+            map.LandRegions.AddRange(new[] { "land_c", "land_a" });
+            map.SeaRegions.Add("sea_a");
+            Assert.IsTrue(map.Save(_dir, "map"), "First save returned false.");
+
+            map = Load("map");
+            map.HexData[0].RegionId = 0;   // land_c
+            map.HexData[1].RegionId = 1;   // land_a
+            map.HexData[2].RegionId = 2;   // sea_a
+
+            var editor = new MapHexEditor(map, null);
+            editor.CreateNewRegion("land_b", false);
+            Assert.IsTrue(editor.RenameRegion("land_c", "land_z"), "Rename failed.");
+            AssertHexRegions(map, "after the edits", "land_z", "land_a", "sea_a");
+
+            Assert.IsTrue(map.Save(_dir, "map"), "Second save returned false.");
+
+            var reloaded = Load("map");
+            CollectionAssert.AreEqual(new[] { "land_z", "land_a", "sea_a", "land_b" }, reloaded.CombinedRegionOrder);
+            AssertHexRegions(reloaded, "after reloading", "land_z", "land_a", "sea_a");
+        }
+
+        // A two-list map can be unsorted too, if something other than CA or CAIME wrote it. Its
+        // order is kept the same way.
+        [TestMethod]
+        public void TwoListMap_UnsortedRegions_AddAndRenameLeaveEveryHexInItsRegion()
+        {
+            MapHexFile.CreateMapHex(_dir, "map", "warhammer3", "test_campaign", 4, 4, 0x14);
+
+            var map = Load("map");
+            map.LandRegions.AddRange(new[] { "land_c", "land_a" });
+            map.HexData[0].RegionId = 0;   // land_c
+            map.HexData[1].RegionId = 1;   // land_a
+
+            var editor = new MapHexEditor(map, null);
+            editor.CreateNewRegion("land_b", false);
+            Assert.IsTrue(editor.RenameRegion("land_a", "land_0"), "Rename failed.");
+
+            CollectionAssert.AreEqual(new List<string> { "land_c", "land_0", "land_b" }, map.LandRegions, "Land regions");
+            AssertHexRegions(map, "after the edits", "land_c", "land_0");
+        }
+
+        // A list in alphabetical order, as all of CA's two-list maps are, stays that way, and a
+        // renamed region takes its colour along to its new place.
+        [TestMethod]
+        public void TwoListMap_SortedRegions_StaySortedAndKeepTheirColours()
+        {
+            MapHexFile.CreateMapHex(_dir, "map", "warhammer3", "test_campaign", 4, 4, 0x14);
+
+            var map = Load("map");
+            map.LandRegions.AddRange(new[] { "land_a", "land_c" });
+            map.HexData[0].RegionId = 0;   // land_a
+            map.HexData[1].RegionId = 1;   // land_c
+
+            var editor = new MapHexEditor(map, null);
+            editor.CreateNewRegion("land_b", false);
+            CollectionAssert.AreEqual(new List<string> { "land_a", "land_b", "land_c" }, map.LandRegions, "After adding");
+
+            var colourOfA = map.ColoursLand.Colours[0];
+            var colourOfB = map.ColoursLand.Colours[1];
+            var colourOfC = map.ColoursLand.Colours[2];
+
+            Assert.IsTrue(editor.RenameRegion("land_a", "land_z"), "Rename failed.");
+            CollectionAssert.AreEqual(new List<string> { "land_b", "land_c", "land_z" }, map.LandRegions, "After renaming");
+            AssertHexRegions(map, "after the edits", "land_z", "land_c");
+
+            Assert.AreEqual(colourOfB, map.ColoursLand.Colours[0], "land_b's colour");
+            Assert.AreEqual(colourOfC, map.ColoursLand.Colours[1], "land_c's colour");
+            Assert.AreEqual(colourOfA, map.ColoursLand.Colours[2], "The renamed region's colour");
+        }
+
+        private static void AssertHexRegions(MapHexFile map, string when, params string[] expected)
+        {
+            for (int hex = 0; hex < expected.Length; ++hex)
+            {
+                Assert.AreEqual(expected[hex], map.GetRegionName(map.HexData[hex].RegionId), $"Hex {hex}'s region {when}.");
+            }
         }
 
         [TestMethod]
