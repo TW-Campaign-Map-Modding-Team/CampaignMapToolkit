@@ -99,14 +99,12 @@ namespace CAIME
                 minimapHeight       = (ushort)(MINIMAP_RATIO_HEIGHT * mapHexFile.MapHeight);
             }
 
-            var campaign = db.CachedCampaigns.Find(record => record.CampaignMapName == mapHexFile.CampaignMapName);
-            if (campaign == null)
+            var campaignName = db.CampaignName;
+            if (campaignName == null)
             {
-                LoggerViewModel.Log($"Lookup Image Exporter - no campaign uses the map '{mapHexFile.CampaignMapName}'. Aborting...", LogLevel.Error);
+                LoggerViewModel.Log($"Lookup Image Exporter - the map '{mapHexFile.CampaignMapName}' has no campaign_key in {Constants.TABLE_CAMPAIGN_MAP_PLAYABLE_AREAS}. Aborting...", LogLevel.Error);
                 return false;
             }
-
-            var campaignName = campaign.CampaignName;
 
             lookupName  = $"{campaignName}_lookup";
             minimapName = $"{campaignName}_lookup_minimap";
