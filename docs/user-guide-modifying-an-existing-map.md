@@ -745,7 +745,7 @@ To view validator output, open the Logger panel with **Tools → Show Logger** (
 
 **The Pharaoh Dynasties region index system:**
 
-Pharaoh Dynasties stores all regions (land and sea together) in a single combined list in the binary map file. CA keeps each region's `index` in `campaign_map_regions` equal to its place in that list. Maps in the original Pharaoh format store land and sea regions in two separate lists, each sorted by key, and `index` follows the land list and then the sea list. Every region change there shifts the regions sorted after it, so renumber them to match; **Validate → Regions** says which numbers are wrong.
+Pharaoh Dynasties stores all regions (land and sea together) in a single combined list in the binary map file. CA keeps each region's `index` in `campaign_map_regions` equal to its place in that list. Maps in the original Pharaoh format store land and sea regions in two separate lists, each sorted by key like every other game's, and CAIME keeps them sorted. CA's `index` there follows the land list and then the sea list. CAIME does not check it on these maps, so after adding, removing or renaming regions, renumber the regions sorted after the change yourself.
 
 CAIME saves the combined list in the order the file already had: a renamed region keeps its place, a deleted one drops out, and new ones go at the end when you next save, land regions first, then sea regions, each group in the order you added them. So every time you **add, remove or rename** regions for a Pharaoh Dynasties map:
 

@@ -83,7 +83,7 @@ When you open a project, CAIME reads these tables through RPFM from the game's p
 | `region_to_province_junctions` | Which province each region belongs to |
 | `campaign_map_areas_of_interest` | *(Three Kingdoms and Warhammer 3 only)* Areas of interest |
 
-> **The region order matters.** CAIME loads land regions first, then sea regions, in the order they appear in `regions`. Your painted region colours must correspond to the regions in that exact order. If you add or remove regions in your mod, you must reload your project so CAIME can re-synchronise.
+> **Row order doesn't matter.** CAIME matches database rows to the map's regions by key, so the rows can be in any order. The map's own region order comes from map.hex: land regions, then sea regions, each sorted by key, which CAIME keeps whenever you add or rename a region. Pharaoh Dynasties maps keep the order they have instead, and `campaign_map_regions.index` must match it (see the Pharaoh section of the guide to modifying an existing map).
 
 ---
 
@@ -400,7 +400,6 @@ Access all validators from **Tools > Validate**:
 | Message in Logger | What it means | How to fix it |
 |---|---|---|
 | *"There is a mismatch between database regions (count = X) and map.hex regions (count = Y)"* | The number of regions painted on your map does not match the number of regions the database gives your map. | Make sure your mod's or the game's `campaign_map_regions` has entries for exactly the same regions you have painted. Add or remove regions in both places until the counts match. |
-| *"Region names mismatch. DB region key was X. Map.hex region key was Y."* | A region at a specific index has a different name in the database versus the map. The order of regions must be identical between the two. | Re-check the order of regions in your `regions.xml` and `campaign_map_regions.xml` files. |
 | *"Hex has no region set"* | One or more hexes were left without a region assigned. Every single hex on the map must belong to a region. | Paint the region colour onto all unpainted hexes. |
 | *"is split into X disconnected areas. This may lead to startpos processing issues."* | A land region is painted in two or more separate island-like blobs that do not connect. | Repaint the region so it forms one continuous area, or use separate regions for each island. |
 | *"has X adjacent land regions, more than 9 means slowdown due to AI calculations, split it up!"* | A sea region borders too many different land regions. This causes the campaign AI to slow down significantly. | Split the sea region into two or more smaller sea regions. |

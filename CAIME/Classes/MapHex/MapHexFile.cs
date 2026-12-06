@@ -114,6 +114,17 @@ namespace CAIME
         public ulong                        Timestamp               { get; private set; }
 
         public string                       GameName                { get; private set; }
+
+        /// <summary>
+        /// Whether this map keeps its regions in the order they are in, never sorting them. True for
+        /// Pharaoh Dynasties maps (the combined region list), whose campaign_map_regions.index gives
+        /// each region's place in map.hex and whose own maps are not in alphabetical order: a new
+        /// region goes at the end, a renamed one keeps its place, a deleted one drops out, and the
+        /// modder renumbers the index column to match. Every other map lists its land regions, then
+        /// its sea regions, each in alphabetical (ordinal) order as CA's files do, and CAIME keeps
+        /// it that way (see <see cref="SortRegions"/>).
+        /// </summary>
+        public bool                         KeepsRegionOrder        => MinorFileVersion == FAKE_DYNASTIES_MINOR_VER;
         public string                       CampaignMapName         { get; private set; }
 
         public ColoursContainer             ColoursLand             { get; private set; }
@@ -268,6 +279,13 @@ namespace CAIME
             }
 
             this.UpdateBridgeCliffs();
+
+            if (KeepsRegionOrder == false && this.SortRegions())
+            {
+                LoggerViewModel.Log(
+                    "This map's regions were not in alphabetical order, as the game's own maps are. " +
+                    "CAIME has sorted them; save the map to keep the new order.", LogLevel.Warning);
+            }
 
             return true;
         }
@@ -1572,6 +1590,97 @@ namespace CAIME
 
             CombinedRegionOrder.RemoveAll(name => name == newName);
             CombinedRegionOrder[CombinedRegionOrder.IndexOf(oldName)] = newName;
+        }
+
+        /// <summary>
+        /// Sorts the land regions and the sea regions each into alphabetical (ordinal) order, taking
+        /// every hex and every colour along, so each hex stays in its region. Returns whether any
+        /// region moved. Never used on maps that keep their order (<see cref="KeepsRegionOrder"/>).
+        /// </summary>
+        public bool SortRegions()
+        {
+            var landPlaces = SortedPlaces(LandRegions);
+            var seaPlaces  = SortedPlaces(SeaRegions);
+
+            if (landPlaces == null && seaPlaces == null)
+            {
+                return false;
+            }
+
+            int landCount = LandRegions.Count;
+            var newIndex  = new int[landCount + SeaRegions.Count];
+
+            for (int i = 0; i < landCount; ++i)
+            {
+                newIndex[i] = landPlaces?[i] ?? i;
+            }
+
+            for (int i = 0; i < SeaRegions.Count; ++i)
+            {
+                newIndex[landCount + i] = landCount + (seaPlaces?[i] ?? i);
+            }
+
+            Reorder(LandRegions, ColoursLand, landPlaces);
+            Reorder(SeaRegions, ColoursSea, seaPlaces);
+
+            for (int hexIndex = 0; hexIndex < Capacity; ++hexIndex)
+            {
+                var hex = HexData[hexIndex];
+                if (hex.RegionId >= 0 && hex.RegionId < newIndex.Length)
+                {
+                    hex.RegionId = newIndex[hex.RegionId];
+                }
+            }
+
+            isDirty = true;
+            return true;
+        }
+
+        // Each region's place once the list is in ordinal order (a stable sort, so equal names keep
+        // their order), or null if it already is.
+        private static int[] SortedPlaces(List<string> list)
+        {
+            var byName = Enumerable.Range(0, list.Count).OrderBy(i => list[i], StringComparer.Ordinal).ToArray();
+            var places = new int[list.Count];
+            bool moved = false;
+
+            for (int place = 0; place < byName.Length; ++place)
+            {
+                places[byName[place]] = place;
+                moved |= byName[place] != place;
+            }
+
+            return moved ? places : null;
+        }
+
+        private static void Reorder(List<string> list, ColoursContainer colours, int[] places)
+        {
+            if (places == null)
+            {
+                return;
+            }
+
+            var names = new string[list.Count];
+            for (int i = 0; i < places.Length; ++i)
+            {
+                names[places[i]] = list[i];
+            }
+
+            list.Clear();
+            list.AddRange(names);
+
+            // A colour array shorter than its list (no CA map has one) is left as it is: the colours
+            // only tint regions in the editor.
+            if (colours.Colours.Length >= places.Length)
+            {
+                var reordered = (int[])colours.Colours.Clone();
+                for (int i = 0; i < places.Length; ++i)
+                {
+                    reordered[places[i]] = colours.Colours[i];
+                }
+
+                colours.SetColours(reordered);
+            }
         }
 
         private void WriteCombinedStringArray(BinaryWriter bw, List<string> landArray, List<string> seaArray)
