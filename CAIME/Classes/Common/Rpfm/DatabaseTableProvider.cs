@@ -20,7 +20,6 @@ namespace CAIME.Rpfm
             Constants.TABLE_CAMPAIGN_MAP_PLAYABLE_AREAS,
             Constants.TABLE_CAMPAIGN_MAP_REGIONS,
             Constants.TABLE_CAMPAIGN_MAP_ROADS,
-            Constants.TABLE_CAMPAIGNS,
             Constants.TABLE_CLIMATES,
             Constants.TABLE_REGIONS,
             Constants.TABLE_REGIONS_TO_PROVINCES,

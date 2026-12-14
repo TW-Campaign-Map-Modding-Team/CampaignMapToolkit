@@ -79,8 +79,7 @@ When you open a project, CAIME reads these tables through RPFM from the game's p
 | `climates` | Climate zone definitions |
 | `campaign_map_attritions` | Attrition effect definitions (terrain_land and terrain_sea only) |
 | `campaign_map_roads` | Road types and movement cost thresholds |
-| `campaigns` | Campaign structure (which campaign uses which map) |
-| `campaign_map_playable_areas` | Your map's playable area, which Map Data is built from |
+| `campaign_map_playable_areas` | Your map's playable area, which Map Data is built from, and its campaign (`campaign_key`) |
 | `region_to_province_junctions` | Which province each region belongs to |
 | `campaign_map_areas_of_interest` | *(Three Kingdoms and Warhammer 3 only)* Areas of interest |
 

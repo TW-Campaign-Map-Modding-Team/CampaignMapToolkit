@@ -20,7 +20,7 @@ namespace CAIME
         private DataTable table_climates;
         private DataTable table_attritions;
         private DataTable table_campaign_map_roads;
-        private DataTable table_campaigns;
+        private DataTable table_campaign_map_playable_areas;
         private DataTable table_regions_to_provinces;
 
         public List<DBRegion>           CachedRegions;
@@ -28,8 +28,15 @@ namespace CAIME
         public List<DBAttrition>        CachedAttritions;
         public List<DBClimate>          CachedClimates;
         public List<DBAreaOfInterest>   CachedAreasOfInterest;
-        public List<DBCampaign>         CachedCampaigns;
         public List<DBRoad>             CachedRoads;
+
+        /// <summary>
+        /// The campaign played on this map: the <c>campaign_key</c> of the map's first row in
+        /// campaign_map_playable_areas, or null when the map has none or it is empty. Taken from there
+        /// rather than from the <c>campaigns</c> table, a start-pos table that not every game ships in
+        /// its packs (Warhammer's have none).
+        /// </summary>
+        public string                   CampaignName { get; private set; }
         public List<DBRegionToProvince> CachedRegionsToProvinces;
 
         public DatabaseViewModel()
@@ -41,7 +48,6 @@ namespace CAIME
             CachedClimates              = new List<DBClimate>();
             CachedAreasOfInterest       = new List<DBAreaOfInterest>();
             CachedRoads                 = new List<DBRoad>();
-            CachedCampaigns             = new List<DBCampaign>();
             CachedRegionsToProvinces    = new List<DBRegionToProvince>();
         }
 
@@ -71,7 +77,7 @@ namespace CAIME
         {
             CachedAreasOfInterest.Clear();
             CachedAttritions.Clear();
-            CachedCampaigns.Clear();
+            CampaignName = null;
             CachedClimates.Clear();
             CachedGroundTypes.Clear();
             CachedRegions.Clear();
@@ -184,7 +190,7 @@ namespace CAIME
             table_climates              = tables[Constants.TABLE_CLIMATES];
             table_attritions            = tables[Constants.TABLE_CAMPAIGN_MAP_ATTRITIONS];
             table_campaign_map_roads    = tables[Constants.TABLE_CAMPAIGN_MAP_ROADS];
-            table_campaigns             = tables[Constants.TABLE_CAMPAIGNS];
+            table_campaign_map_playable_areas = tables[Constants.TABLE_CAMPAIGN_MAP_PLAYABLE_AREAS];
             table_regions_to_provinces  = tables[Constants.TABLE_REGIONS_TO_PROVINCES];
         }
 
@@ -412,20 +418,19 @@ namespace CAIME
             }
         }
 
-        private void CacheCampaigns()
+        // The same row the map_data writer reads the theatre from (MapDataWriter.ReadTheatre).
+        private void CacheCampaignName()
         {
-            CachedCampaigns.Clear();
-            
-            foreach (DataRow dr in table_campaigns.Rows)
-            {
-                var dbCampaign = new DBCampaign()
-                {
-                    CampaignName = dr.Field<string>("campaign_name"),
-                    CampaignMapName = dr.Field<string>("map_name"),
-                    IsTutorial = table_campaigns.Columns.Contains("is_tutorial") ? dr.Field<bool>("is_tutorial") : false,
-                };
+            CampaignName = null;
 
-                CachedCampaigns.Add(dbCampaign);
+            foreach (DataRow dr in table_campaign_map_playable_areas.Rows)
+            {
+                if (string.Equals(dr.Field<string>("mapname"), _campaignMapName, StringComparison.OrdinalIgnoreCase))
+                {
+                    var campaign = dr.Field<string>("campaign_key");
+                    CampaignName = string.IsNullOrEmpty(campaign) ? null : campaign;
+                    return;
+                }
             }
         }
 
@@ -437,18 +442,7 @@ namespace CAIME
             {
                 var campaign = dr.Field<string>("campaign");
 
-                int campaignIndex = CachedCampaigns.FindIndex(item => item.CampaignName == campaign);
-                if (campaignIndex == -1)
-                {
-                    continue;
-                }
-
-                if (CachedCampaigns[campaignIndex].CampaignMapName != _campaignMapName)
-                {
-                    continue;
-                }
-
-                if (CachedCampaigns[campaignIndex].IsTutorial)
+                if (CampaignName == null || campaign != CampaignName)
                 {
                     continue;
                 }
@@ -497,7 +491,7 @@ namespace CAIME
             CacheClimates();
             CacheAttritions();
             CacheAreasOfInterest(game);
-            CacheCampaigns();
+            CacheCampaignName();
             CacheRoadCosts();
             CacheRegionsToProvinces();
         }
@@ -538,8 +532,9 @@ namespace CAIME
                 case Constants.TABLE_CAMPAIGN_MAP_AREAS_OF_INTEREST:
                     CacheAreasOfInterest(game);
                     return true;
-                case Constants.TABLE_CAMPAIGNS:
-                    CacheCampaigns();
+                case Constants.TABLE_CAMPAIGN_MAP_PLAYABLE_AREAS:
+                    CacheCampaignName();
+                    CacheRoadCosts();
                     return true;
                 case Constants.TABLE_CAMPAIGN_MAP_ROADS:
                     CacheRoadCosts();

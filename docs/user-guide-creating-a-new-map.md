@@ -18,7 +18,6 @@ Creating a brand-new campaign map in CAIME is a two-part process, similar to sta
 2. [Setting Up the Database in Your Mod](#2-setting-up-the-database-in-your-mod)
    - [regions](#regions)
    - [campaign_map_regions](#campaign_map_regions)
-   - [campaigns](#campaigns)
    - [campaign_map_roads](#campaign_map_roads)
    - [campaign_map_playable_areas](#campaign_map_playable_areas)
    - [campaign_map_areas_of_interest (Three Kingdoms & Warhammer III only)](#campaign_map_areas_of_interest-three-kingdoms--warhammer-iii-only)
@@ -92,9 +91,8 @@ The tables to add rows to for a new map are:
 |---|---|
 | `regions` | Defines any new regions your map introduces, with their RGB colours |
 | `campaign_map_regions` | Links your map name to each of its regions |
-| `campaigns` | Links your campaign name to your map name (needed for road filtering) |
-| `campaign_map_roads` | Road cost entries that reference campaigns using your map |
-| `campaign_map_playable_areas` | Your map's playable area, which **Process → Map Data** builds `map_data.esf` from |
+| `campaign_map_roads` | Road cost entries for your map's campaign |
+| `campaign_map_playable_areas` | Your map's playable area, which **Process → Map Data** builds `map_data.esf` from, and the campaign played on it |
 | `campaign_map_areas_of_interest` | **Three Kingdoms & Warhammer III only** — registers Areas of Interest for your map |
 
 Each table is described in detail below.
@@ -132,25 +130,15 @@ Each table is described in detail below.
 
 ---
 
-### campaigns
-
-**What it is:** Lists all the playable campaigns in the game, each one linked to a campaign map.
-
-**What to add:** If you are creating an entirely new campaign (not replacing an existing one), you will need a new entry that links your campaign name to your map name. If you are modifying or replacing the map of an existing campaign, no changes may be needed here.
-
-CAIME reads this table to figure out which campaigns use your map. This information is then used to filter road costs in the next table.
-
----
-
 ### campaign_map_roads
 
 **What it is:** Defines how much roads speed up unit movement on each campaign map, broken down per campaign. CAIME reads this to show road cost information in the editor.
 
-**What to add:** One record per campaign that uses your map and per road type. The key fields are:
+**What to add:** One record per road type for your map's campaign. CAIME reads only the records whose `campaign` is the `campaign_key` of your map's row in `campaign_map_playable_areas`. The key fields are:
 
 | Field | What to enter |
 |---|---|
-| `campaign` | The campaign name (from the `campaigns` table) that uses your map |
+| `campaign` | Your map's campaign: the `campaign_key` of its `campaign_map_playable_areas` row |
 | `key` | A unique name for this road cost entry |
 | `threshold` | The road density threshold at which this cost applies |
 | `movement_cost` | The movement cost on roads |
@@ -161,7 +149,7 @@ CAIME reads this table to figure out which campaigns use your map. This informat
 
 **What it is:** The area of each campaign map that is playable. **Process → Map Data** builds `map_data.esf` from your map's first row here, and stops with an error if there is none.
 
-**What to add:** One record for your map. Its `index` and `maxx` go into the map data; the game also reads the row itself, so fill in its other columns as the game expects.
+**What to add:** One record for your map. Its `index` and `maxx` go into the map data. Its `campaign_key` names the campaign played on your map: CAIME reads that campaign's road costs from `campaign_map_roads`, and names the lookup image after it. The game also reads the row itself, so fill in its other columns as the game expects.
 
 ---
 
@@ -464,7 +452,6 @@ CAIME: Settings → Preferences
 STEP 2: In RPFM, in your mod's pack
 ─────────────────────────────────────────────────────────
 Add your map's rows to these tables:
-  ├── campaigns                  (link map to campaign)
   ├── regions                    (define each new region + RGB colour)
   ├── campaign_map_regions       (link regions to your map)
   ├── campaign_map_roads         (road costs per campaign)

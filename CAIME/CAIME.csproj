@@ -401,7 +401,6 @@
     <Compile Include="Models\BorderEditor\Shapes.cs" />
     <Compile Include="Models\Database\DBAreaOfInterest.cs" />
     <Compile Include="Models\Database\DBAttrition.cs" />
-    <Compile Include="Models\Database\DBCampaign.cs" />
     <Compile Include="Models\Database\DBClimate.cs" />
     <Compile Include="Models\Database\DBGroundType.cs" />
     <Compile Include="Models\Database\DBRegionToProvince.cs" />
