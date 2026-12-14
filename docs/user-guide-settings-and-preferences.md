@@ -73,14 +73,14 @@ The diagram below maps every control in the Preferences window to its purpose.
 
 CAIME reads its database tables through **RPFM**, from the game's own packs and your campaign's mod. Your packs and your database are never modified — the workflow is read-only.
 
-The map opens straight away and can be viewed at once (panned and zoomed); the tables are read in the background. Until they have been read, the map can't be edited or saved: the toolbar, the sidebar, **Edit → Resize** and **Rename map**, **File → Save** and **Tools → Import → Layer data** are greyed out. So are the steps that need the database: **Process → Map Data**, **Pathfinding data** and **Lookup and Minimap images**, **Tools → Export → SVG Borders**, and the **Regions**, **Attritions**, **Climates** and **Ground types** validators. The log says when the database has been read. If it can't be read, an error message says why, and the map stays view-only for the session.
+The map opens straight away and can be viewed, edited and saved at once; the tables are read in the background. Until they have been read, the steps that need the database are greyed out: **Process → Map Data**, **Pathfinding data** and **Lookup and Minimap images**, **Tools → Export → SVG Borders**, and the **Regions**, **Attritions**, **Climates** and **Ground types** validators. The log says when the database has been read. If it can't be read, an error message says why, and those steps stay greyed out for the session.
 
 Each required table is **merged** from every source that has a piece of it, the same way the game itself combines table fragments — CAIME does not pick one winning source per table:
 
 1. **Your campaign's mod, if you've set one for this project, and every mod it depends on.** RPFM reads the mod's own dependency list and loads those mods too — and theirs in turn — so naming the mod at the top is enough. Any fragments of a required table found in them are merged in. Entirely optional — see below.
 2. **The game's own packs.** Fill in whatever the mods don't provide — for example, if they only override `campaigns`/`campaign_map_regions`, ground types and everything else still come from the game, live from the actual install. CAIME reads them through RPFM, from the game folder set in RPFM's own settings, so you never have to work out which `.pack` holds a game's tables.
 
-Every required table must be found in one of these. If RPFM can't find one, CAIME names the missing table, and the map stays view-only for the session.
+Every required table must be found in one of these. If RPFM can't find one, CAIME names the missing table, and the steps that need the database stay greyed out for the session.
 
 When two sources both define a row for the same primary key, the merged table still has that row only once, the same way the game resolves it:
 
@@ -93,7 +93,7 @@ Each row sits where its key first appears when the fragments are taken in name o
 
 - **RPFM installation, version 5.3 or later.** Set the **RPFM path** to the folder containing `rpfm_server.exe`. CAIME won't let you **Save** preferences without it, and validates the folder (by connecting to its RPFM server) before saving. CAIME talks to RPFM through that server: if RPFM is already running it uses the same server in a session of its own, without touching the packs you have open there; otherwise it starts the server in the background, and the server exits by itself once CAIME is done with it.
 - **The game's folder set in RPFM.** RPFM finds the game's packs, and your mod, through the game folder in RPFM's own settings — the same one RPFM itself needs to work with the game. If it isn't set, CAIME tells you so once the project is open.
-- **Without an RPFM path**, a project opens with no database, view-only. CAIME uses RPFM's schema for every table; the one field it needs that no pack carries, `regions.is_sea`, comes from your map's own land and sea regions.
+- **Without an RPFM path**, a project opens with no database: it can be edited and saved, but not processed or validated against the database. CAIME uses RPFM's schema for every table; the one field it needs that no pack carries, `regions.is_sea`, comes from your map's own land and sea regions.
 
 **Output folder.** Processed files go to `campaign_maps\{your map name}\` inside the **Output folder**, laid out as in a pack, so the folder can be your mod's own. If you leave it empty, CAIME falls back to the Assembly Kit (see Section 9), and Preferences won't **Save** with neither set.
 
