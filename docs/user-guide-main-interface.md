@@ -371,7 +371,7 @@ The **Actions** section shows buttons that perform operations on the active laye
 | Button | What It Does |
 |--------|--------------|
 | **New** | Creates a new swatch entry for the active layer |
-| **Rename** | Renames the currently selected swatch |
+| **Rename** | Renames the currently selected swatch. A name another swatch on the layer already has is refused |
 | **Remove** | Deletes the currently selected swatch |
 | **Cleanup** | Removes any swatches that are not painted on any hex (cleans up unused entries) |
 
