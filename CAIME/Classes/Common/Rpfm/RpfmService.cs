@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -42,10 +43,11 @@ namespace CAIME.Rpfm
         /// <paramref name="rpfmFolder"/> if none is running. Selecting the game is what loads its schema,
         /// which RPFM needs to decode the tables. Throws <see cref="RpfmException"/> on failure,
         /// including when RPFM has no schema for the game or does not know where it is installed.
+        /// <paramref name="stop"/> stops the session's requests (see <see cref="RpfmServerClient.Connect"/>).
         /// </summary>
-        public static RpfmService Open(string rpfmFolder, GameTemplate game)
+        public static RpfmService Open(string rpfmFolder, GameTemplate game, CancellationToken stop = default)
         {
-            var server = RpfmServerClient.Connect(rpfmFolder);
+            var server = RpfmServerClient.Connect(rpfmFolder, stop);
 
             try
             {
