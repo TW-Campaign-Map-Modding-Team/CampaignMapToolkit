@@ -117,6 +117,11 @@ namespace CAIME
 
         public bool RenameAttrition(string oldName, string newName)
         {
+            if (IsNameTaken("attrition", oldName, newName, MapHexFile.Attritions))
+            {
+                return false;
+            }
+
             var attritionIndex = (sbyte)MapHexFile.Attritions.IndexOf(oldName);
             if (attritionIndex != Hex.INVALID_ATTRITION_INDEX)
             {
@@ -146,6 +151,10 @@ namespace CAIME
             }
 
             var oldName = MapHexFile.Attritions[attritionIndex];
+            if (IsNameTaken("attrition", oldName, newName, MapHexFile.Attritions))
+            {
+                return false;
+            }
 
             MapHexFile.Attritions[attritionIndex] = newName;
 

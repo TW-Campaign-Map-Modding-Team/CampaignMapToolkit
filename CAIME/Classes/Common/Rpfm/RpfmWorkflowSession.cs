@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Xml.Linq;
 
 namespace CAIME.Rpfm
@@ -49,15 +50,17 @@ namespace CAIME.Rpfm
 
         /// <summary>
         /// Reads every required table, each merged from the game's packs and every mod that contains
-        /// a fragment of it, keyed by table name. Throws a descriptive exception on any failure.
+        /// a fragment of it, keyed by table name. Throws a descriptive exception on any failure, and
+        /// <see cref="OperationCanceledException"/> once <paramref name="stop"/> is cancelled: the
+        /// read then ends at its next request to RPFM, closing its session.
         /// </summary>
-        public IReadOnlyDictionary<string, RpfmTable> Prepare()
+        public IReadOnlyDictionary<string, RpfmTable> Prepare(CancellationToken stop = default)
         {
             ValidatePreconditions();
 
             var requiredTables = DatabaseTableProvider.GetRequiredTables(_game);
 
-            using (var rpfm = RpfmService.Open(_rpfmFolder, _game))
+            using (var rpfm = RpfmService.Open(_rpfmFolder, _game, stop))
             {
                 var fragmentsByTable = ReadFragments(rpfm, requiredTables);
                 var rowFilters = RestrictRegionsToThisMap(fragmentsByTable);
@@ -142,7 +145,8 @@ namespace CAIME.Rpfm
 
                 return rpfm.ReadModTables(requiredTables);
             }
-            catch (Exception ex)
+            // A stopped read is not a mod that could not be read.
+            catch (Exception ex) when (!(ex is OperationCanceledException))
             {
                 LoggerViewModel.Log($"RPFM workflow: could not read the mods - {ex.Message}. Skipping them.", LogLevel.Warning);
                 return Array.Empty<TableFragment>();

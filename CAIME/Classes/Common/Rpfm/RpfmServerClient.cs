@@ -45,11 +45,13 @@ namespace CAIME.Rpfm
 
         private readonly ClientWebSocket _socket;
         private readonly int? _serverProcessId;
+        private readonly CancellationToken _stop;
         private long _lastRequestId;
 
-        private RpfmServerClient(ClientWebSocket socket)
+        private RpfmServerClient(ClientWebSocket socket, CancellationToken stop)
         {
             _socket = socket;
+            _stop = stop;
             _serverProcessId = TryGetServerProcessId();
         }
 
@@ -57,11 +59,17 @@ namespace CAIME.Rpfm
         /// Opens a new session on the running rpfm_server, first starting the one in
         /// <paramref name="rpfmFolder"/> when none is listening. The server shuts itself down once its
         /// last session ends, so a server started here does not outlive CAIME's use of it.
+        /// Once <paramref name="stop"/> is cancelled, the next request throws
+        /// <see cref="OperationCanceledException"/> instead of being sent; the one in progress is
+        /// left to finish, so the socket stays usable and <see cref="Dispose"/> still ends the
+        /// session at once.
         /// </summary>
-        public static RpfmServerClient Connect(string rpfmFolder)
+        public static RpfmServerClient Connect(string rpfmFolder, CancellationToken stop = default)
         {
+            stop.ThrowIfCancellationRequested();
+
             var socket = TryConnect() ?? StartServerAndConnect(rpfmFolder);
-            var client = new RpfmServerClient(socket);
+            var client = new RpfmServerClient(socket, stop);
 
             try
             {
@@ -162,6 +170,8 @@ namespace CAIME.Rpfm
 
         private T Call<T>(string operation, string method, object parameters, CancellationTokenSource cancellation)
         {
+            _stop.ThrowIfCancellationRequested();
+
             var id = ++_lastRequestId;
 
             try

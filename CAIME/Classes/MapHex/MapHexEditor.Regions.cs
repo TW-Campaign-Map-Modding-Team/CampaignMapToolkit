@@ -166,6 +166,11 @@ namespace CAIME
 
         public bool RenameRegion(string oldName, string newName)
         {
+            if (IsNameTaken("region", oldName, newName, MapHexFile.LandRegions, MapHexFile.SeaRegions))
+            {
+                return false;
+            }
+
             int landRegionIndex = MapHexFile.LandRegions.IndexOf(oldName);
             int seaRegionIndex  = MapHexFile.SeaRegions.IndexOf(oldName);
 
