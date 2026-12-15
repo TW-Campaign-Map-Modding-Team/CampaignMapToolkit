@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -209,15 +209,16 @@ namespace CAIME.Validators
 
         /// <summary>
         /// Pharaoh's campaign_map_regions has an <c>index</c> column, which CA keeps equal to the
-        /// region's place in map.hex: in the combined list where the map has one (phar_combi,
-        /// 408/408), otherwise in the land list followed by the sea list (phar_main, 214/214). Its
+        /// region's place in map.hex: in the combined list on Dynasties maps (phar_combi, 408/408),
+        /// otherwise in the land list followed by the sea list (phar_main, 214/214). CAIME never
+        /// writes the database (see <see cref="MapHexFile.RegionsNumberedByDatabase"/>), so after a
+        /// region change the modder renumbers the column, and this warns until they have. The
         /// builder ignores the column and whether the game reads it is unknown, so a mismatch is
         /// only a warning.
         /// </summary>
         private static void WarnOnPharaohIndexMismatch(MapHexFile mapHexFile, DatabaseViewModel database)
         {
-            // Pharaoh maps only, in either layout. Only Pharaoh's schema has the column anyway.
-            if (mapHexFile.GameName != "phar")
+            if (mapHexFile.RegionsNumberedByDatabase == false)
             {
                 return;
             }
