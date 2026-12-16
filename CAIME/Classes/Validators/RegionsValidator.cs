@@ -223,19 +223,12 @@ namespace CAIME.Validators
                 return;
             }
 
-            IEnumerable<string> mapOrder = mapHexFile.CombinedRegionOrder;
-            if (mapOrder == null)
+            // The order the next save writes, so regions added since the last save are checked too.
+            var mapOrder   = mapHexFile.SavedRegionOrder();
+            var placeByKey = new Dictionary<string, int>(mapOrder.Count);
+            for (int place = 0; place < mapOrder.Count; ++place)
             {
-                mapOrder = mapHexFile.LandRegions.Concat(mapHexFile.SeaRegions);
-            }
-
-            var placeByKey = new Dictionary<string, int>();
-            foreach (var key in mapOrder)
-            {
-                if (mapHexFile.LandRegions.Contains(key) || mapHexFile.SeaRegions.Contains(key))
-                {
-                    placeByKey[key] = placeByKey.Count;
-                }
+                placeByKey[mapOrder[place]] = place;
             }
 
             foreach (var region in database.CachedRegions)

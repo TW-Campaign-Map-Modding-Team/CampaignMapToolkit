@@ -146,7 +146,7 @@ namespace CAIME.Tests.Unit
             map.HexData[1 * 6 + 3].IsCliff = true;
 
             var grid    = new MapDataGrid(6, 6);
-            var areas   = new MapDataAreas(map, grid, new MapDataGeometry(100f, 6, 6), 3);
+            var areas   = new MapDataAreas(map, map.HexData.Select(hex => hex.RegionId).ToArray(), grid, new MapDataGeometry(100f, 6, 6), 3);
 
             Assert.AreEqual(MapDataAreaType.Cliff, areas.HexTypes[2 * 6 + 2]);
             Assert.AreEqual(MapDataAreaType.BridgeCliff, areas.HexTypes[1 * 6 + 3]);

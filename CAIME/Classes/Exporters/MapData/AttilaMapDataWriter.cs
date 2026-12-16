@@ -93,8 +93,9 @@ namespace CAIME.Exporters
                 var area    = model.Areas.Areas[model.Areas.HexAreas[hexIndex]];
                 int offset  = hexIndex * BYTES_PER_HEX;
 
-                bytes[offset + 0] = (byte)hex.RegionId;
-                bytes[offset + 1] = (byte)((area.IndexInRegion << 1) | ((hex.RegionId >> 8) & 1));
+                int region  = model.HexRegions[hexIndex];
+                bytes[offset + 0] = (byte)region;
+                bytes[offset + 1] = (byte)((area.IndexInRegion << 1) | ((region >> 8) & 1));
                 bytes[offset + 2] = (byte)hex.GroundTypeIndex;
                 bytes[offset + 3] = (byte)hex.ClimateIndex;
                 bytes[offset + 4] = (byte)(hex.AttritionIndex + 1);
