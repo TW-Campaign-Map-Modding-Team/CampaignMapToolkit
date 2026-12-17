@@ -11,23 +11,24 @@ The **Tools** menu is your modder's workbench — a collection of specialist edi
 - [Show Logger](#1-show-logger)
 - [Border Editor](#2-border-editor)
 - [Map Data Editor](#3-map-data-editor)
-- [Shader Resolution Corrector](#4-shader-resolution-corrector)
-- [Import → Layer Data](#5-import--layer-data)
-- [Import → map_data.esf](#6-import--map_dataesf)
-- [Export → SVG Borders](#7-export--svg-borders)
-- [Export → Baseline Tilemap Image](#8-export--baseline-tilemap-image)
-- [Export → Layer Data](#9-export--layer-data)
-- [Validate → Rivers](#10-validate--rivers)
-- [Validate → Town Slots](#11-validate--town-slots)
-- [Validate → Roads](#12-validate--roads)
-- [Validate → Bridges](#13-validate--bridges)
-- [Validate → Beaches](#14-validate--beaches)
-- [Validate → Regions](#15-validate--regions)
-- [Validate → Attritions](#16-validate--attritions)
-- [Validate → Climates](#17-validate--climates)
-- [Validate → Ground Types](#18-validate--ground-types)
-- [Validate → Impassable](#19-validate--impassable)
-- [Validate → Town Sprawl](#20-validate--town-sprawl)
+- [Database Swatches](#4-database-swatches)
+- [Shader Resolution Corrector](#5-shader-resolution-corrector)
+- [Import → Layer Data](#6-import--layer-data)
+- [Import → map_data.esf](#7-import--map_dataesf)
+- [Export → SVG Borders](#8-export--svg-borders)
+- [Export → Baseline Tilemap Image](#9-export--baseline-tilemap-image)
+- [Export → Layer Data](#10-export--layer-data)
+- [Validate → Rivers](#11-validate--rivers)
+- [Validate → Town Slots](#12-validate--town-slots)
+- [Validate → Roads](#13-validate--roads)
+- [Validate → Bridges](#14-validate--bridges)
+- [Validate → Beaches](#15-validate--beaches)
+- [Validate → Regions](#16-validate--regions)
+- [Validate → Attritions](#17-validate--attritions)
+- [Validate → Climates](#18-validate--climates)
+- [Validate → Ground Types](#19-validate--ground-types)
+- [Validate → Impassable](#20-validate--impassable)
+- [Validate → Town Sprawl](#21-validate--town-sprawl)
 - [Pro-Tips & Troubleshooting](#pro-tips--troubleshooting)
 
 ---
@@ -176,7 +177,17 @@ The Map Data Editor is a targeted editor for the game's `map_data.esf` file. Spe
 
 ---
 
-### 4. Shader Resolution Corrector
+### 4. Database Swatches
+
+> **Go to: Tools → Database Swatches...**
+
+Opens the *Database Swatches* window, which brings swatches into your map from the game's database: regions, ground types, climates, attritions and, in Warhammer III and Three Kingdoms, areas of interest. It can also remove the map's swatches, including every one no hex is painted with (**← Remove all unused**). It only reads the database; nothing in it changes the database. The map changes when you click **OK**.
+
+The menu item is available once CAIME has read the database. See [Adding Swatches from the Database](user-guide-painting-with-swatches.md#adding-swatches-from-the-database) for how to use it.
+
+---
+
+### 5. Shader Resolution Corrector
 
 > **Note:** Only available for Total War: Three Kingdoms projects.
 
@@ -197,7 +208,7 @@ Patches the campaign UI-overlay resolution that is baked directly into a compile
 
 ---
 
-### 5. Import → Layer Data
+### 6. Import → Layer Data
 
 > **Note:** Available only when a project with pathfinding data is open.
 
@@ -216,7 +227,7 @@ This tool lets you bring in a previously exported layer binary file (`.hex_layer
 
 ---
 
-### 6. Import → map_data.esf
+### 7. Import → map_data.esf
 
 > **Note:** Available whenever a project can be opened. Works with every supported game.
 
@@ -233,7 +244,7 @@ See [Starting from a map_data.esf](user-guide-modifying-an-existing-map.md#start
 
 ---
 
-### 7. Export → SVG Borders
+### 8. Export → SVG Borders
 
 > **Note:** Available only when a project with borders data ready to export is open.
 
@@ -247,7 +258,7 @@ Exports your map's region borders as an **SVG vector image** file. SVG files can
 
 ---
 
-### 8. Export → Baseline Tilemap Image
+### 9. Export → Baseline Tilemap Image
 
 > **Note:** Available only when a project is open.
 
@@ -261,7 +272,7 @@ Generates a **Baseline Tilemap** image — a flat colour image of the map that s
 
 ---
 
-### 9. Export → Layer Data
+### 10. Export → Layer Data
 
 > **Note:** Available only when lookup/minimap generation is enabled for your project.
 
@@ -322,7 +333,7 @@ The **Validate** submenu contains eleven independent checks, each scanning a dif
 
 ---
 
-### 10. Validate → Rivers
+### 11. Validate → Rivers
 
 Checks every river hex on your map for consistency problems.
 
@@ -340,7 +351,7 @@ Checks every river hex on your map for consistency problems.
 
 ---
 
-### 11. Validate → Town Slots
+### 12. Validate → Town Slots
 
 Checks the placement and size of every settlement slot (the cluster of hexes that represents a city or port).
 
@@ -359,7 +370,7 @@ Checks the placement and size of every settlement slot (the cluster of hexes tha
 
 ---
 
-### 12. Validate → Roads
+### 13. Validate → Roads
 
 Checks every road hex for placement and connectivity issues.
 
@@ -375,7 +386,7 @@ Checks every road hex for placement and connectivity issues.
 
 ---
 
-### 13. Validate → Bridges
+### 14. Validate → Bridges
 
 Checks every bridge structure on the map.
 
@@ -389,7 +400,7 @@ Checks every bridge structure on the map.
 
 ---
 
-### 14. Validate → Beaches
+### 15. Validate → Beaches
 
 Checks every beach hex for correct placement.
 
@@ -404,7 +415,7 @@ Checks every beach hex for correct placement.
 
 ---
 
-### 15. Validate → Regions
+### 16. Validate → Regions
 
 This is the most comprehensive validator. It checks the overall health and consistency of your region painting.
 
@@ -422,7 +433,7 @@ This is the most comprehensive validator. It checks the overall health and consi
 
 ---
 
-### 16. Validate → Attritions
+### 17. Validate → Attritions
 
 Checks that the attrition zone data painted on the map is consistent with the game's database.
 
@@ -435,7 +446,7 @@ Checks that the attrition zone data painted on the map is consistent with the ga
 
 ---
 
-### 17. Validate → Climates
+### 18. Validate → Climates
 
 Checks that the climate zone data is consistent with the game's database.
 
@@ -449,7 +460,7 @@ Checks that the climate zone data is consistent with the game's database.
 
 ---
 
-### 18. Validate → Ground Types
+### 19. Validate → Ground Types
 
 Checks the terrain type (ground type) painted on every hex for consistency errors.
 
@@ -467,7 +478,7 @@ Checks the terrain type (ground type) painted on every hex for consistency error
 
 ---
 
-### 19. Validate → Impassable
+### 20. Validate → Impassable
 
 Checks the impassable (no-go) layer for holes and inconsistencies.
 
@@ -481,7 +492,7 @@ Checks the impassable (no-go) layer for holes and inconsistencies.
 
 ---
 
-### 20. Validate → Town Sprawl
+### 21. Validate → Town Sprawl
 
 Checks that every settlement's Town Sprawl footprint is a single, well-formed blob that stays inside its own region and terrain.
 

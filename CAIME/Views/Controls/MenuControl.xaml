@@ -71,10 +71,6 @@
                       Click="RenameMap_Click"
                       IsEnabled="{Binding Source={x:Static local:AppStateContext.Instance},
                                           Path=IsRenameMapEnabled}"/>
-            <MenuItem Header="Swatches from database..."
-                      Click="DatabaseSwatches_Click"
-                      IsEnabled="{Binding Source={x:Static local:AppStateContext.Instance},
-                                          Path=IsDatabaseStepEnabled}"/>
         </MenuItem>
 
         <MenuItem Header="Process">
@@ -127,6 +123,11 @@
                       Click="MapDataEditor_Click"
                       IsEnabled="{Binding Source={x:Static local:AppStateContext.Instance},
                                           Path=IsMapDataEditorEnabled}"/>
+
+            <MenuItem Header="Database Swatches..."
+                      Click="DatabaseSwatches_Click"
+                      IsEnabled="{Binding Source={x:Static local:AppStateContext.Instance},
+                                          Path=IsDatabaseStepEnabled}"/>
 
             <MenuItem Header="Shader Resolution Corrector"
                       Click="ShaderResolutionCorrector_Click"

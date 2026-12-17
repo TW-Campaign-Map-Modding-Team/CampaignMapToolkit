@@ -154,6 +154,7 @@
                 <ListBox x:Name="changesList"
                          Grid.Row="1" Grid.RowSpan="2" Grid.Column="2"
                          Style="{StaticResource SwatchList}"
+                         HorizontalContentAlignment="Stretch"
                          ItemsSource="{Binding Changes}">
                     <ListBox.InputBindings>
                         <KeyBinding Key="Delete"
@@ -162,22 +163,30 @@
                     </ListBox.InputBindings>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock x:Name="sign" Text="{Binding Sign}" Width="16" FontWeight="Bold" Foreground="LightGreen" />
-                                <TextBlock x:Name="key" Text="{Binding Key}" Foreground="LightGreen" />
-                                <TextBlock x:Name="seaLabel" Text=" (sea)" Foreground="LightSkyBlue"
-                                           Visibility="{Binding IsSea, Converter={StaticResource BoolToVisibility}}" />
-                                <!-- New regions: no pack's table says whether they are sea, so the modder says. -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="sign" Text="{Binding Sign}" Width="16" FontWeight="Bold" Foreground="LightGreen" />
+                                    <TextBlock x:Name="key" Text="{Binding Key}" Foreground="LightGreen" />
+                                    <TextBlock x:Name="seaLabel" Text=" (sea)" Foreground="LightSkyBlue"
+                                               Visibility="{Binding IsSea, Converter={StaticResource BoolToVisibility}}" />
+                                    <TextBlock Text="{Binding Note, StringFormat='  {0}'}" Foreground="Orange" />
+                                </StackPanel>
+                                <!-- New regions: no pack's table says whether they are sea, so the modder says.
+                                     Its own column on the right, so the ticks line up down the list. -->
                                 <CheckBox x:Name="seaBox"
+                                          Grid.Column="1"
                                           Content="sea"
-                                          Margin="8 0 0 0"
+                                          Margin="8 0 4 0"
                                           Foreground="LightSkyBlue"
                                           VerticalAlignment="Center"
                                           Visibility="Collapsed"
                                           ToolTip="Add this region as a sea region"
                                           IsChecked="{Binding IsSea}" />
-                                <TextBlock Text="{Binding Note, StringFormat='  {0}'}" Foreground="Orange" />
-                            </StackPanel>
+                            </Grid>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsAddition}" Value="False">
                                     <Setter TargetName="sign" Property="Foreground" Value="#FFFF8080" />

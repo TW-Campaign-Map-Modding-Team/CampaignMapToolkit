@@ -132,7 +132,6 @@ The **Menu Bar** is the horizontal row of menus just below the title bar. Click 
 | **Redo** | Ctrl+Y | Re-applies an action you just undid |
 | **Resize** | Ctrl+Shift+R | Opens the *Map Resize* window to change the map dimensions |
 | **Rename map** | Ctrl+Shift+N | Opens a dialog to rename your campaign map |
-| **Swatches from database...** | — | Opens the *Database Swatches* window, to add swatches to the map from the database (see [Adding Swatches from the Database](user-guide-painting-with-swatches.md#adding-swatches-from-the-database)). Available once the database has been read. |
 
 ---
 
@@ -162,6 +161,7 @@ The **Process** menu converts your painted layers into the actual binary data fi
 | **Show Logger** | Ctrl+L | Opens the full Logger window with the complete message history |
 | **Border Editor** | Ctrl+B | Opens the dedicated Border Editor tool |
 | **Map Data Editor** | Ctrl+M | Opens the Map Data Editor tool |
+| **Database Swatches...** | — | Opens the *Database Swatches* window, to add swatches to the map from the database or remove unused ones (see [Adding Swatches from the Database](user-guide-painting-with-swatches.md#adding-swatches-from-the-database)). Available once the database has been read |
 | **Shader Resolution Corrector** | — | Patches the UI-overlay resolution baked into one or two compiled shaders (.fxc). Three Kingdoms projects only |
 | **Import > Layer data** | — | Imports a previously exported layer image back into the project |
 | **Import > map_data.esf** | — | Creates a project from any supported game's `map_data.esf` by rebuilding the `map.hex` it was made from. See [Starting from a map_data.esf](user-guide-modifying-an-existing-map.md#starting-from-a-map_dataesf) |

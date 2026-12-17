@@ -161,7 +161,7 @@ Every modification you make falls into one of two categories:
 **To remove a terrain type:**
 
 1. Make sure no hexes are still painted with that terrain type (use the swatch's colour to identify them, then repaint them with an alternative swatch).
-2. In CAIME, select the swatch and click **Remove** in the **Actions** panel. To remove every swatch no hex uses at once, open **Edit → Swatches from database...** and click **← Remove all unused** on the layer's tab.
+2. In CAIME, select the swatch and click **Remove** in the **Actions** panel. To remove every swatch no hex uses at once, open **Tools → Database Swatches...** and click **← Remove all unused** on the layer's tab.
 3. Remove the corresponding row from `campaign_ground_types` in your mod.
 4. Save and re-process.
 
@@ -567,6 +567,7 @@ CAIME includes built-in validators that check the most common causes of processi
 │                          ├── Show Logger       Ctrl+L                │
 │                          ├── Border Editor     Ctrl+B                │
 │                          ├── Map Data Editor   Ctrl+M                │
+│                          ├── Database Swatches...                    │
 │                          ├── Shader Resolution Corrector              │
 │                          ├── Import                                   │
 │                          ├── Export                                   │

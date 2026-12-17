@@ -125,7 +125,7 @@ Most swatch-based layers (Regions, Attritions, Climates, Areas Of Interest) show
 | **Remove** | Deletes the currently selected swatch. |
 | **Validate** | Runs the validator for the currently active layer (see [Validating a Layer](#validating-a-layer)). Areas Of Interest has no validator, so this button just reports that no validation is available for it. The Regions, Climates, Attritions and Ground Types validators check the map against the database, so on those layers the button stays greyed out until the database has been read. |
 
-To add several swatches from the database at once, or to remove every swatch no hex is painted with, use **Edit → Swatches from database...** (see [Adding Swatches from the Database](user-guide-painting-with-swatches.md#adding-swatches-from-the-database)).
+To add several swatches from the database at once, or to remove every swatch no hex is painted with, use **Tools → Database Swatches...** (see [Adding Swatches from the Database](user-guide-painting-with-swatches.md#adding-swatches-from-the-database)).
 
 ---
 
