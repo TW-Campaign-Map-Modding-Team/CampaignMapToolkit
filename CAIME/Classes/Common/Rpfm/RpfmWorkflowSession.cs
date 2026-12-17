@@ -163,7 +163,7 @@ namespace CAIME.Rpfm
         }
 
         // campaign_map_regions and regions_to_provinces keep only this campaign map's rows. regions keeps
-        // every row, so the Database Swatches window can offer any region; DatabaseViewModel picks this
+        // every row, so the Database Importer window can offer any region; DatabaseViewModel picks this
         // map's out of it by campaign_map_regions. A region campaign_map_regions puts on this map that
         // the hex map does not have yet is still kept, so the project opens. Row order does not matter:
         // the map.hex decides region order.

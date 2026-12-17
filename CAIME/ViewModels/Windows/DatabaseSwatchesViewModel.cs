@@ -146,7 +146,7 @@ namespace CAIME.ViewModels
     }
 
     /// <summary>
-    /// One tab of the Database Swatches window: a layer's database entries, the changes OK will
+    /// One tab of the Database Importer window: a layer's database entries, the changes OK will
     /// make, and the map's swatches as they are now. Changes only reach the map in <see cref="Apply"/>.
     /// </summary>
     public sealed class DatabaseSwatchesLayerViewModel : BaseViewModel
@@ -475,7 +475,7 @@ namespace CAIME.ViewModels
     }
 
     /// <summary>
-    /// The Database Swatches window: one tab per layer whose swatches are named after database rows.
+    /// The Database Importer window: one tab per layer whose swatches are named after database rows.
     /// Brings swatches from the database into the map and removes the map's own; it never writes
     /// the database.
     /// </summary>
@@ -526,10 +526,10 @@ namespace CAIME.ViewModels
 
             foreach (var key in failed)
             {
-                LoggerViewModel.Log($"Database Swatches: could not change '{key}'. See the messages above for details.", LogLevel.Error);
+                LoggerViewModel.Log($"Database Importer: could not change '{key}'. See the messages above for details.", LogLevel.Error);
             }
 
-            LoggerViewModel.Log($"Database Swatches: {added} swatch(es) to add, {removed} to remove" +
+            LoggerViewModel.Log($"Database Importer: {added} swatch(es) to add, {removed} to remove" +
                                 (failed.Count > 0 ? $", {failed.Count} failed." : ", all done."), LogLevel.Info);
         }
     }

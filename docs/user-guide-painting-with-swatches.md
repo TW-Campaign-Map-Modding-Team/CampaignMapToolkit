@@ -519,12 +519,12 @@ The **Actions** section in the Sidebar lets you add, rename, and remove Swatches
 
 ### Adding Swatches from the Database
 
-Instead of typing names one at a time with **New**, you can pick them from the game's database: **Tools → Database Swatches...**. The menu item is available once CAIME has finished reading the database through RPFM.
+Instead of typing names one at a time with **New**, you can pick them from the game's database: **Tools → Database Importer...**. The menu item is available once CAIME has finished reading the database through RPFM.
 
 The window has a tab for each layer whose swatches are named after database rows (Regions, Ground Types, Climates, Attritions and, in Warhammer III and Three Kingdoms, Areas of Interest), with three columns:
 
 ```
-  ┌─ Database Swatches ─────────────────────────────────────────────────────────────────┐
+  ┌─ Database Importer ─────────────────────────────────────────────────────────────────┐
   │  [Regions] [Ground types] [Climates] [Attritions]                                   │
   │                                                                                     │
   │  In the database (read only)        Changes on OK                In the map now      │
@@ -594,7 +594,7 @@ In the games that have areas of interest, this tab works like the Regions tab. I
 2. Click **Remove** in the Actions section.
 3. The Swatch is removed from the list.
 
-> **Caution:** Removing a Swatch leaves the hexes painted with it with none. Paint over those hexes with a different Swatch before removing one. To tidy up the swatches no hex uses, click **← Remove all unused** in **Tools → Database Swatches...** (see [Adding Swatches from the Database](#adding-swatches-from-the-database)).
+> **Caution:** Removing a Swatch leaves the hexes painted with it with none. Paint over those hexes with a different Swatch before removing one. To tidy up the swatches no hex uses, click **← Remove all unused** in **Tools → Database Importer...** (see [Adding Swatches from the Database](#adding-swatches-from-the-database)).
 
 ---
 

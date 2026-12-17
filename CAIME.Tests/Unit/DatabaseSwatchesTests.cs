@@ -8,7 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace CAIME.Tests.Unit
 {
     /// <summary>
-    /// Covers <see cref="DatabaseSwatches"/> and the Database Swatches window's view models: what the
+    /// Covers <see cref="DatabaseSwatches"/> and the Database Importer window's view models: what the
     /// database offers against what the map has, staging adds and removals, and applying them to the
     /// map. The database is only ever read.
     /// </summary>

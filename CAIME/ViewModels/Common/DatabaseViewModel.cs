@@ -27,7 +27,7 @@ namespace CAIME
         public List<DBRegion>           CachedRegions;
 
         /// <summary>
-        /// Every row of the <c>regions</c> table, whichever map it is on. Only the Database Swatches
+        /// Every row of the <c>regions</c> table, whichever map it is on. Only the Database Importer
         /// window lists them; everything else uses <see cref="CachedRegions"/>.
         /// </summary>
         public List<DBRegion>           CachedAllRegions;

@@ -11,7 +11,7 @@ The **Tools** menu is your modder's workbench — a collection of specialist edi
 - [Show Logger](#1-show-logger)
 - [Border Editor](#2-border-editor)
 - [Map Data Editor](#3-map-data-editor)
-- [Database Swatches](#4-database-swatches)
+- [Database Importer](#4-database-importer)
 - [Shader Resolution Corrector](#5-shader-resolution-corrector)
 - [Import → Layer Data](#6-import--layer-data)
 - [Import → map_data.esf](#7-import--map_dataesf)
@@ -177,11 +177,11 @@ The Map Data Editor is a targeted editor for the game's `map_data.esf` file. Spe
 
 ---
 
-### 4. Database Swatches
+### 4. Database Importer
 
-> **Go to: Tools → Database Swatches...**
+> **Go to: Tools → Database Importer...**
 
-Opens the *Database Swatches* window, which brings swatches into your map from the game's database: regions, ground types, climates, attritions and, in Warhammer III and Three Kingdoms, areas of interest. It can also remove the map's swatches, including every one no hex is painted with (**← Remove all unused**). It only reads the database; nothing in it changes the database. The map changes when you click **OK**.
+Opens the *Database Importer* window, which brings swatches into your map from the game's database: regions, ground types, climates, attritions and, in Warhammer III and Three Kingdoms, areas of interest. It can also remove the map's swatches, including every one no hex is painted with (**← Remove all unused**). It only reads the database; nothing in it changes the database. The map changes when you click **OK**.
 
 The menu item is available once CAIME has read the database. See [Adding Swatches from the Database](user-guide-painting-with-swatches.md#adding-swatches-from-the-database) for how to use it.
 

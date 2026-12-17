@@ -22,7 +22,7 @@ namespace CAIME
     /// <summary>
     /// Brings swatches from the database into a map: what the database offers for a layer, what the
     /// map already has, and adding or removing one. Only ever reads the database; the map's swatch
-    /// lists are what change. Shared by the CLI's fill-swatches and the editor's Database Swatches
+    /// lists are what change. Shared by the CLI's fill-swatches and the editor's Database Importer
     /// window.
     /// </summary>
     public static class DatabaseSwatches

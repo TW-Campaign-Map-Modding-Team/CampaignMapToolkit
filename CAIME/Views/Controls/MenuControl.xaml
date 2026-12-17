@@ -124,7 +124,7 @@
                       IsEnabled="{Binding Source={x:Static local:AppStateContext.Instance},
                                           Path=IsMapDataEditorEnabled}"/>
 
-            <MenuItem Header="Database Swatches..."
+            <MenuItem Header="Database Importer..."
                       Click="DatabaseSwatches_Click"
                       IsEnabled="{Binding Source={x:Static local:AppStateContext.Instance},
                                           Path=IsDatabaseStepEnabled}"/>
