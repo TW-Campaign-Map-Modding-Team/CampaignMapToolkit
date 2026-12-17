@@ -17,16 +17,21 @@ namespace CAIME.Tests.Unit
     {
         // The harness map: land regions land_a, land_b; sea region sea_a; ground types grassland,
         // forest (land) and ocean (sea); climate temperate; attrition none; area of interest none.
+        // The database's campaign_map_regions puts land_a, land_c and sea_a on the map; the regions
+        // table also has other_map_region, on another map. land_b is in neither.
         private static DatabaseViewModel Database()
         {
+            var associated = new List<DBRegion>
+            {
+                new DBRegion { Key = "land_a" },
+                new DBRegion { Key = "land_c" },
+                new DBRegion { Key = "sea_a", IsSea = true },
+            };
+
             return new DatabaseViewModel
             {
-                CachedRegions = new List<DBRegion>
-                {
-                    new DBRegion { Key = "land_a" },
-                    new DBRegion { Key = "land_c" },
-                    new DBRegion { Key = "sea_a", IsSea = true },
-                },
+                CachedRegions    = associated,
+                CachedAllRegions = associated.Concat(new[] { new DBRegion { Key = "other_map_region" } }).ToList(),
                 CachedGroundTypes = new List<DBGroundType>
                 {
                     new DBGroundType { Key = "forest" },
@@ -156,14 +161,89 @@ namespace CAIME.Tests.Unit
         }
 
         [TestMethod]
-        public void RegionsSummary_ReportsWhereTheMapAndTheDatabaseDiffer()
+        public void RegionsTab_ListsTheWholeRegionsTable_AndHighlightsThisMapsRows()
         {
             var map = MapHexHarness.BuildGrid(2, 2);
             var tab = Tab(new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers), LayerType.Regions);
 
-            StringAssert.Contains(tab.Summary, "1 will not be in the map and 1 not in the database");
+            CollectionAssert.AreEquivalent(new[] { "land_a", "land_c", "other_map_region", "sea_a" }, tab.DatabaseEntries.Select(e => e.Key).ToList());
+            CollectionAssert.AreEquivalent(new[] { "land_a", "land_c", "sea_a" }, tab.DatabaseEntries.Where(e => e.IsAssociated).Select(e => e.Key).ToList());
+            Assert.IsTrue(tab.HasAssociatedEntries);
+            Assert.IsFalse(Tab(new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers), LayerType.GroundTypes).HasAssociatedEntries);
+        }
 
-            tab.Add(tab.DatabaseEntries);
+        [TestMethod]
+        public void RegionsTab_AddAllShownIsOff_AndAddAllAssociatedAddsOnlyThisMapsRegions()
+        {
+            var map = MapHexHarness.BuildGrid(2, 2);
+            var tab = Tab(new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers), LayerType.Regions);
+
+            Assert.IsFalse(tab.AddAllCommand.CanExecute(null));
+            Assert.IsTrue(tab.AddAssociatedCommand.CanExecute(null));
+
+            tab.AddAssociatedCommand.Execute(null);
+
+            CollectionAssert.AreEqual(new[] { "land_c" }, tab.PendingAdds.Select(c => c.Key).ToList());
+        }
+
+        [TestMethod]
+        public void AMapRegionFromAnotherMap_IsMarkedAsNotInCampaignMapRegions()
+        {
+            var map = MapHexHarness.BuildGrid(2, 2);
+            MapHexHarness.SetProperty(map, nameof(MapHexFile.LandRegions), new List<string> { "land_a", "other_map_region" });
+            var tab = Tab(new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers), LayerType.Regions);
+
+            var other = tab.MapSwatches.Single(s => s.Key == "other_map_region");
+            Assert.IsFalse(other.IsInDatabase);
+            StringAssert.Contains(other.Note, "not in campaign_map_regions");
+        }
+
+        [TestMethod]
+        public void NewRegions_LetTheModderChooseSea_AndOtherAdditionsDoNot()
+        {
+            var map     = MapHexHarness.BuildGrid(2, 2);
+            var vm      = new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers);
+            var regions = Tab(vm, LayerType.Regions);
+            var ground  = Tab(vm, LayerType.GroundTypes);
+
+            regions.Add(regions.DatabaseEntries.Where(e => e.Key == "land_c"));
+            ground.Add(ground.DatabaseEntries.Where(e => e.Key == "sea_lake"));
+
+            var region = regions.Changes.Single();
+            Assert.IsTrue(region.CanChooseSea);
+            Assert.IsFalse(region.IsSea, "No pack's table says, so a new region starts as land.");
+            region.IsSea = true;
+            Assert.IsTrue(regions.PendingAdds.Single().IsSea);
+
+            Assert.IsFalse(ground.Changes.Single().CanChooseSea, "The database says which ground types are sea.");
+            Assert.IsTrue(ground.Changes.Single().IsSea);
+        }
+
+        [TestMethod]
+        public void RemoveUnused_StagesEverySwatchNoHexIsPaintedWith()
+        {
+            var map = MapHexHarness.BuildGrid(2, 2, hex => hex.GroundTypeIndex = 0);
+            var tab = Tab(new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers), LayerType.GroundTypes);
+
+            tab.RemoveUnusedCommand.Execute(null);
+
+            CollectionAssert.AreEquivalent(new[] { "forest", "ocean" }, tab.PendingRemovals.Select(c => c.Key).ToList());
+            Assert.IsFalse(tab.RemoveUnusedCommand.CanExecute(null), "Nothing unused is left to remove.");
+        }
+
+        [TestMethod]
+        public void RegionsSummary_ReportsWhereTheMapAndCampaignMapRegionsDiffer()
+        {
+            var map = MapHexHarness.BuildGrid(2, 2);
+            var tab = Tab(new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers), LayerType.Regions);
+
+            StringAssert.Contains(tab.Summary, "1 of them will not be in the map, and 1 region(s) in the map will not be among them");
+
+            tab.Add(tab.DatabaseEntries.Where(e => e.Key == "other_map_region"));
+            StringAssert.Contains(tab.Summary, "2 region(s) in the map will not be among them");
+
+            tab.Discard(tab.Changes);
+            tab.AddAssociatedCommand.Execute(null);
             tab.Remove(tab.MapSwatches.Where(s => s.IsInDatabase == false));
 
             StringAssert.Contains(tab.Summary, "will match");

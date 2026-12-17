@@ -18,6 +18,9 @@ namespace CAIME.ViewModels
         public string Key   { get; }
         public bool   IsSea { get; }
 
+        /// <summary>For regions: whether this map's campaign_map_regions rows name it.</summary>
+        public bool IsAssociated { get; }
+
         private bool isInMap;
         public bool IsInMap
         {
@@ -29,10 +32,11 @@ namespace CAIME.ViewModels
             }
         }
 
-        public DatabaseEntryItem(string key, bool isSea, bool isInMap)
+        public DatabaseEntryItem(string key, bool isSea, bool isInMap, bool isAssociated)
         {
             Key          = key;
             IsSea        = isSea;
+            IsAssociated = isAssociated;
             this.isInMap = isInMap;
         }
     }
@@ -40,10 +44,17 @@ namespace CAIME.ViewModels
     /// <summary>A row of the map list: one of the swatches the map has now.</summary>
     public sealed class MapSwatchItem : BaseViewModel
     {
-        public string Key          { get; }
-        public bool   IsSea        { get; }
-        public int    HexCount     { get; }
-        public bool   IsInDatabase { get; }
+        private readonly string _problem;
+
+        public string Key      { get; }
+        public bool   IsSea    { get; }
+        public int    HexCount { get; }
+
+        /// <summary>
+        /// Whether the database has the row the swatch needs: for regions, one of this map's
+        /// campaign_map_regions rows.
+        /// </summary>
+        public bool IsInDatabase => _problem == null;
 
         /// <summary>What the row says next to the key.</summary>
         public string Note
@@ -51,7 +62,7 @@ namespace CAIME.ViewModels
             get
             {
                 var note = HexCount == 1 ? "1 hex" : $"{HexCount} hexes";
-                return IsInDatabase ? note : note + ", not in the database";
+                return IsInDatabase ? note : $"{note}, {_problem}";
             }
         }
 
@@ -67,36 +78,54 @@ namespace CAIME.ViewModels
             }
         }
 
-        public MapSwatchItem(string key, bool isSea, int hexCount, bool isInDatabase)
+        /// <param name="problem">What is wrong with it against the database, or null if nothing.</param>
+        public MapSwatchItem(string key, bool isSea, int hexCount, string problem)
         {
-            Key          = key;
-            IsSea        = isSea;
-            HexCount     = hexCount;
-            IsInDatabase = isInDatabase;
+            Key      = key;
+            IsSea    = isSea;
+            HexCount = hexCount;
+            _problem = problem;
         }
     }
 
     /// <summary>A row of the changes list: a swatch OK will add to the map, or remove from it.</summary>
-    public sealed class SwatchChangeItem
+    public sealed class SwatchChangeItem : BaseViewModel
     {
         public string Key        { get; }
-        public bool   IsSea      { get; }
         public bool   IsAddition { get; }
 
         /// <summary>For a removal, how many hexes are painted with the swatch; 0 for an addition.</summary>
         public int HexCount { get; }
+
+        /// <summary>
+        /// Whether a new region is added as sea. No pack's table says, so the modder ticks it; the
+        /// database says for ground types, and removals keep what the map has.
+        /// </summary>
+        public bool CanChooseSea { get; }
+
+        private bool isSea;
+        public bool IsSea
+        {
+            get => isSea;
+            set
+            {
+                isSea = value;
+                OnPropertyChanged(nameof(IsSea));
+            }
+        }
 
         public string Sign => IsAddition ? "+" : "−";
 
         /// <summary>What the row says next to the key: only removals of painted swatches say anything.</summary>
         public string Note => IsAddition || HexCount == 0 ? string.Empty : (HexCount == 1 ? "1 hex left with none" : $"{HexCount} hexes left with none");
 
-        public SwatchChangeItem(string key, bool isSea, bool isAddition, int hexCount)
+        public SwatchChangeItem(string key, bool isSea, bool isAddition, int hexCount, bool canChooseSea)
         {
-            Key        = key;
-            IsSea      = isSea;
-            IsAddition = isAddition;
-            HexCount   = hexCount;
+            Key          = key;
+            IsAddition   = isAddition;
+            HexCount     = hexCount;
+            CanChooseSea = canChooseSea;
+            this.isSea   = isSea;
         }
     }
 
@@ -112,6 +141,12 @@ namespace CAIME.ViewModels
         public LayerType Layer  { get; }
         public string    Header { get; }
 
+        /// <summary>
+        /// Whether the layer's entries are split into the map's own and the rest: true for regions,
+        /// which list the whole regions table and mark this map's campaign_map_regions rows.
+        /// </summary>
+        public bool HasAssociatedEntries { get; }
+
         /// <summary>Every database entry for the layer, land before sea, by key.</summary>
         public ObservableCollection<DatabaseEntryItem> DatabaseEntries { get; }
 
@@ -124,10 +159,12 @@ namespace CAIME.ViewModels
         /// <summary>The map's swatches as they are now, land before sea, by key. Never changes.</summary>
         public IReadOnlyList<MapSwatchItem> MapSwatches { get; }
 
-        public ICommand AddCommand     { get; }
-        public ICommand AddAllCommand  { get; }
-        public ICommand RemoveCommand  { get; }
-        public ICommand DiscardCommand { get; }
+        public ICommand AddCommand           { get; }
+        public ICommand AddAllCommand        { get; }
+        public ICommand AddAssociatedCommand { get; }
+        public ICommand RemoveCommand        { get; }
+        public ICommand RemoveUnusedCommand  { get; }
+        public ICommand DiscardCommand       { get; }
 
         private string filter = string.Empty;
         public string Filter
@@ -146,45 +183,59 @@ namespace CAIME.ViewModels
         {
             get
             {
-                var missing = DatabaseEntries.Count(e => e.IsInMap == false);
-                var extra   = MapSwatches.Count(s => s.IsInDatabase == false && s.IsPendingRemoval == false);
-
-                if (Layer == LayerType.Regions)
+                // Swatches the map will have without the database row they need: its own, and for regions
+                // any addition that is not one of this map's campaign_map_regions rows.
+                var extra = MapSwatches.Count(s => s.IsInDatabase == false && s.IsPendingRemoval == false);
+                if (HasAssociatedEntries)
                 {
+                    extra += PendingAdds.Count(c => _databaseEntriesByKey[c.Key].IsAssociated == false);
+                }
+
+                if (HasAssociatedEntries)
+                {
+                    var missing = DatabaseEntries.Count(e => e.IsAssociated && e.IsInMap == false);
                     if (missing == 0 && extra == 0)
                     {
                         return "After OK, the map's regions will match its campaign_map_regions rows.";
                     }
 
-                    return $"Regions must match this map's campaign_map_regions rows. After OK, {missing} will not be " +
-                           $"in the map and {extra} not in the database; the Regions validator reports each as an error.";
+                    return $"Regions must match this map's campaign_map_regions rows (highlighted). After OK, {missing} of them " +
+                           $"will not be in the map, and {extra} region(s) in the map will not be among them; the Regions validator " +
+                           "reports each as an error.";
                 }
 
                 var count = MapSwatches.Count(s => s.IsPendingRemoval == false) + Changes.Count(c => c.IsAddition);
                 return $"The map needs only the entries it paints with. After OK: {count} in the map, " +
-                       $"{missing} more in the database." +
+                       $"{DatabaseEntries.Count(e => e.IsInMap == false)} more in the database." +
                        (extra > 0 ? $" {extra} in the map are not in the database." : string.Empty);
             }
         }
 
+        /// <param name="associatedKeys">
+        /// For regions, this map's campaign_map_regions rows, highlighted among <paramref name="databaseEntries"/>
+        /// (the whole regions table); null for the other layers.
+        /// </param>
         public DatabaseSwatchesLayerViewModel(LayerType layer, IEnumerable<DatabaseSwatchEntry> databaseEntries,
+                                              IEnumerable<string> associatedKeys,
                                               IEnumerable<DatabaseSwatchEntry> mapEntries, IReadOnlyDictionary<string, int> hexCounts)
         {
-            Layer  = layer;
-            Header = HeaderFor(layer);
+            Layer                = layer;
+            Header               = HeaderFor(layer);
+            HasAssociatedEntries = associatedKeys != null;
 
+            var associated   = new HashSet<string>(associatedKeys ?? Enumerable.Empty<string>());
             var databaseKeys = new HashSet<string>();
             var mapKeys      = new HashSet<string>(mapEntries.Select(e => e.Key));
 
             DatabaseEntries = new ObservableCollection<DatabaseEntryItem>(
                 databaseEntries.Where(e => databaseKeys.Add(e.Key))
                                .OrderBy(e => e.IsSea).ThenBy(e => e.Key, StringComparer.Ordinal)
-                               .Select(e => new DatabaseEntryItem(e.Key, e.IsSea, mapKeys.Contains(e.Key))));
+                               .Select(e => new DatabaseEntryItem(e.Key, e.IsSea, mapKeys.Contains(e.Key), associated.Contains(e.Key))));
             _databaseEntriesByKey = DatabaseEntries.ToDictionary(e => e.Key);
 
             MapSwatches = mapEntries.OrderBy(e => e.IsSea).ThenBy(e => e.Key, StringComparer.Ordinal)
                                     .Select(e => new MapSwatchItem(e.Key, e.IsSea, hexCounts.TryGetValue(e.Key, out var count) ? count : 0,
-                                                                   isInDatabase: databaseKeys.Contains(e.Key)))
+                                                                   Problem(e.Key, databaseKeys, associated)))
                                     .ToList();
             _mapSwatchesByKey = MapSwatches.ToDictionary(s => s.Key);
 
@@ -192,10 +243,24 @@ namespace CAIME.ViewModels
             DatabaseEntriesView.Filter = o => filter.Length == 0 ||
                                               ((DatabaseEntryItem)o).Key.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
 
-            AddCommand     = new RelayCommand<IList>(items => Add(Cast<DatabaseEntryItem>(items)));
-            AddAllCommand  = new RelayCommand<object>(_ => Add(DatabaseEntriesView.Cast<DatabaseEntryItem>()));
-            RemoveCommand  = new RelayCommand<IList>(items => Remove(Cast<MapSwatchItem>(items)));
-            DiscardCommand = new RelayCommand<IList>(items => Discard(Cast<SwatchChangeItem>(items)));
+            AddCommand           = new RelayCommand<IList>(items => Add(Cast<DatabaseEntryItem>(items)));
+            AddAllCommand        = new RelayCommand<object>(_ => Add(DatabaseEntriesView.Cast<DatabaseEntryItem>()), _ => HasAssociatedEntries == false);
+            AddAssociatedCommand = new RelayCommand<object>(_ => Add(DatabaseEntries.Where(e => e.IsAssociated)), _ => HasAssociatedEntries);
+            RemoveCommand        = new RelayCommand<IList>(items => Remove(Cast<MapSwatchItem>(items)));
+            RemoveUnusedCommand  = new RelayCommand<object>(_ => RemoveUnused(), _ => UnusedSwatches.Any());
+            DiscardCommand       = new RelayCommand<IList>(items => Discard(Cast<SwatchChangeItem>(items)));
+        }
+
+        // Why a map swatch's database row is missing, or null if it is there. A region needs to be one
+        // of this map's campaign_map_regions rows, not just a row of the regions table.
+        private string Problem(string key, HashSet<string> databaseKeys, HashSet<string> associated)
+        {
+            if (databaseKeys.Contains(key) == false)
+            {
+                return "not in the database";
+            }
+
+            return HasAssociatedEntries && associated.Contains(key) == false ? "not in campaign_map_regions for this map" : null;
         }
 
         /// <summary>
@@ -212,7 +277,7 @@ namespace CAIME.ViewModels
                     continue;
                 }
 
-                Insert(new SwatchChangeItem(entry.Key, entry.IsSea, isAddition: true, hexCount: 0));
+                Insert(new SwatchChangeItem(entry.Key, entry.IsSea, isAddition: true, hexCount: 0, canChooseSea: Layer == LayerType.Regions));
                 entry.IsInMap = true;
             }
 
@@ -224,7 +289,7 @@ namespace CAIME.ViewModels
         {
             foreach (var swatch in swatches.Where(s => s.IsPendingRemoval == false).ToList())
             {
-                Insert(new SwatchChangeItem(swatch.Key, swatch.IsSea, isAddition: false, hexCount: swatch.HexCount));
+                Insert(new SwatchChangeItem(swatch.Key, swatch.IsSea, isAddition: false, hexCount: swatch.HexCount, canChooseSea: false));
                 swatch.IsPendingRemoval = true;
 
                 if (_databaseEntriesByKey.TryGetValue(swatch.Key, out var entry))
@@ -234,6 +299,15 @@ namespace CAIME.ViewModels
             }
 
             OnPropertyChanged(nameof(Summary));
+        }
+
+        /// <summary>The map's swatches no hex is painted with that are not being removed already.</summary>
+        public IEnumerable<MapSwatchItem> UnusedSwatches => MapSwatches.Where(s => s.HexCount == 0 && s.IsPendingRemoval == false);
+
+        /// <summary>Stages every unused map swatch for removal.</summary>
+        public void RemoveUnused()
+        {
+            Remove(UnusedSwatches);
         }
 
         /// <summary>Drops these changes, leaving the map's swatch as it is.</summary>
@@ -295,7 +369,7 @@ namespace CAIME.ViewModels
             return failed;
         }
 
-        // Additions before removals; within each, land before sea, by key.
+        // Additions before removals; within each, by key.
         private void Insert(SwatchChangeItem change)
         {
             var place = 0;
@@ -314,7 +388,7 @@ namespace CAIME.ViewModels
                 return a.IsAddition ? -1 : 1;
             }
 
-            return a.IsSea != b.IsSea ? a.IsSea.CompareTo(b.IsSea) : string.CompareOrdinal(a.Key, b.Key);
+            return string.CompareOrdinal(a.Key, b.Key);
         }
 
         private static IEnumerable<T> Cast<T>(IList items)
@@ -360,11 +434,18 @@ namespace CAIME.ViewModels
             var layers = new HashSet<LayerType>(mapLayers);
             Tabs = DatabaseSwatches.Layers
                 .Where(layers.Contains)
-                .Select(layer => new DatabaseSwatchesLayerViewModel(
-                    layer,
-                    DatabaseSwatches.Entries(database, layer),
-                    DatabaseSwatches.MapEntries(map, layer),
-                    DatabaseSwatches.HexCounts(map, layer)))
+                .Select(layer => layer == LayerType.Regions
+                    // Regions list the whole regions table, with this map's campaign_map_regions rows highlighted.
+                    ? new DatabaseSwatchesLayerViewModel(layer,
+                        DatabaseSwatches.AllRegions(database),
+                        DatabaseSwatches.Entries(database, layer).Select(e => e.Key),
+                        DatabaseSwatches.MapEntries(map, layer),
+                        DatabaseSwatches.HexCounts(map, layer))
+                    : new DatabaseSwatchesLayerViewModel(layer,
+                        DatabaseSwatches.Entries(database, layer),
+                        null,
+                        DatabaseSwatches.MapEntries(map, layer),
+                        DatabaseSwatches.HexCounts(map, layer)))
                 .ToList();
         }
 

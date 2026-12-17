@@ -115,7 +115,7 @@ When you select a layer, the **Actions** panel (also in the sidebar, above the L
 Most swatch-based layers (Regions, Attritions, Climates, Areas Of Interest) show a row of **swatch management** buttons in the Actions panel, plus a **Validate** button:
 
 ```
-[ Create ]  [ Rename ]  [ Remove ]  [ Cleanup ]  [ Validate ]
+[ Create ]  [ Rename ]  [ Remove ]  [ Validate ]
 ```
 
 | Button | What it does |
@@ -123,8 +123,9 @@ Most swatch-based layers (Regions, Attritions, Climates, Areas Of Interest) show
 | **Create** | Adds a new colour swatch that you can paint with on this layer. |
 | **Rename** | Renames the currently selected swatch in the Swatches dropdown. A name another swatch on the layer already has is refused, because the map would then hold that key twice. |
 | **Remove** | Deletes the currently selected swatch. |
-| **Cleanup** | Scans the layer and removes any swatches that are not used anywhere on the map. Useful to keep your swatch list tidy after heavy editing. |
 | **Validate** | Runs the validator for the currently active layer (see [Validating a Layer](#validating-a-layer)). Areas Of Interest has no validator, so this button just reports that no validation is available for it. The Regions, Climates, Attritions and Ground Types validators check the map against the database, so on those layers the button stays greyed out until the database has been read. |
+
+To add several swatches from the database at once, or to remove every swatch no hex is painted with, use **Edit → Swatches from database...** (see [Adding Swatches from the Database](user-guide-painting-with-swatches.md#adding-swatches-from-the-database)).
 
 ---
 

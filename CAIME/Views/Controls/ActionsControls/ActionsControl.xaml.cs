@@ -39,11 +39,6 @@ namespace CAIME.Controls
             ViewModel.ChangeSwatchColour();
         }
 
-        private void CleanupSwatches_Click(object sender, RoutedEventArgs e)
-        {
-            ViewModel.CleanupSwatches();
-        }
-
         private void Validate_Click(object sender, RoutedEventArgs e)
         {
             ViewModel.Validate();

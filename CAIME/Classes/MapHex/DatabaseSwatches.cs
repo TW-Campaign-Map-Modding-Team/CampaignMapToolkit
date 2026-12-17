@@ -60,6 +60,15 @@ namespace CAIME
             return new List<DatabaseSwatchEntry>();
         }
 
+        /// <summary>
+        /// Every region in the <c>regions</c> table, whichever map it is on. Only the map's own say
+        /// whether they are sea; the rest read as land.
+        /// </summary>
+        public static List<DatabaseSwatchEntry> AllRegions(DatabaseViewModel database)
+        {
+            return Select(database.CachedAllRegions, r => new DatabaseSwatchEntry(r.Key, r.IsSea));
+        }
+
         /// <summary>The swatches the map has for a layer, land before sea.</summary>
         public static List<DatabaseSwatchEntry> MapEntries(MapHexFile map, LayerType layer)
         {

@@ -49,15 +49,6 @@
                 Click="RemoveSwatch_Click"
                 Style="{StaticResource DarkButton}" />
 
-        <Button Grid.Row="0"
-                Grid.Column="3"
-                Content="Cleanup"
-                ToolTip="Removes unused swatches."
-                Padding="5 3"
-                Margin="2 0"
-                Click="CleanupSwatches_Click"
-                Style="{StaticResource DarkButton}" />
-
         <!--Button Grid.Row="1"
                 Grid.Column="1"
                 Grid.ColumnSpan="2"

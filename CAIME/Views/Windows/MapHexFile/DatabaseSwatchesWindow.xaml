@@ -85,13 +85,19 @@
                             <StackPanel x:Name="row" Orientation="Horizontal">
                                 <TextBlock Text="✓" Width="16"
                                            Visibility="{Binding IsInMap, Converter={StaticResource BoolToVisibility}}" />
-                                <TextBlock Text="{Binding Key}" />
+                                <TextBlock x:Name="key" Text="{Binding Key}" />
                                 <TextBlock Text=" (sea)" Foreground="LightSkyBlue"
                                            Visibility="{Binding IsSea, Converter={StaticResource BoolToVisibility}}" />
                             </StackPanel>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsInMap}" Value="False">
                                     <Setter TargetName="row" Property="Margin" Value="16 0 0 0" />
+                                </DataTrigger>
+                                <!-- Regions: this map's campaign_map_regions rows among the whole regions table. -->
+                                <DataTrigger Binding="{Binding IsAssociated}" Value="True">
+                                    <Setter TargetName="key" Property="Foreground" Value="Khaki" />
+                                    <Setter TargetName="key" Property="FontWeight" Value="SemiBold" />
+                                    <Setter TargetName="row" Property="ToolTip" Value="On this map in campaign_map_regions" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding IsInMap}" Value="True">
                                     <Setter TargetName="row" Property="Opacity" Value="0.45" />
@@ -118,8 +124,14 @@
                             CommandParameter="{Binding SelectedItems, ElementName=databaseList}" />
                     <Button Content="Add all shown →"
                             ToolTip="Add every database entry the list shows, as narrowed by the filter"
+                            ToolTipService.ShowOnDisabled="True"
                             Style="{StaticResource ArrowButton}"
                             Command="{Binding AddAllCommand}" />
+                    <Button Content="Add all associated →"
+                            ToolTip="Add every region this map's campaign_map_regions rows name (highlighted)"
+                            Style="{StaticResource ArrowButton}"
+                            Visibility="{Binding HasAssociatedEntries, Converter={StaticResource BoolToVisibility}}"
+                            Command="{Binding AddAssociatedCommand}" />
                 </StackPanel>
 
                 <!-- Middle: the changes OK will make. -->
@@ -141,14 +153,27 @@
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="sign" Text="{Binding Sign}" Width="16" FontWeight="Bold" Foreground="LightGreen" />
                                 <TextBlock x:Name="key" Text="{Binding Key}" Foreground="LightGreen" />
-                                <TextBlock Text=" (sea)" Foreground="LightSkyBlue"
+                                <TextBlock x:Name="seaLabel" Text=" (sea)" Foreground="LightSkyBlue"
                                            Visibility="{Binding IsSea, Converter={StaticResource BoolToVisibility}}" />
+                                <!-- New regions: no pack's table says whether they are sea, so the modder says. -->
+                                <CheckBox x:Name="seaBox"
+                                          Content="sea"
+                                          Margin="8 0 0 0"
+                                          Foreground="LightSkyBlue"
+                                          VerticalAlignment="Center"
+                                          Visibility="Collapsed"
+                                          ToolTip="Add this region as a sea region"
+                                          IsChecked="{Binding IsSea}" />
                                 <TextBlock Text="{Binding Note, StringFormat='  {0}'}" Foreground="Orange" />
                             </StackPanel>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsAddition}" Value="False">
                                     <Setter TargetName="sign" Property="Foreground" Value="#FFFF8080" />
                                     <Setter TargetName="key"  Property="Foreground" Value="#FFFF8080" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding CanChooseSea}" Value="True">
+                                    <Setter TargetName="seaBox"   Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="seaLabel" Property="Visibility" Value="Collapsed" />
                                 </DataTrigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>
@@ -173,6 +198,10 @@
                             Style="{StaticResource ArrowButton}"
                             Command="{Binding RemoveCommand}"
                             CommandParameter="{Binding SelectedItems, ElementName=mapList}" />
+                    <Button Content="← Remove all unused"
+                            ToolTip="Remove every swatch no hex is painted with"
+                            Style="{StaticResource ArrowButton}"
+                            Command="{Binding RemoveUnusedCommand}" />
                 </StackPanel>
 
                 <!-- Right: the map's swatches as they are now. Ones OK will remove are dimmed. -->
