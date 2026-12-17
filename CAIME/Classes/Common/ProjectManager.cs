@@ -797,7 +797,12 @@ namespace CAIME
                     "comes from the Assembly Kit.", LogLevel.Warning);
             }
 
-            return new DatabaseSource("from the Assembly Kit", stop => AssemblyKit.AssemblyKitDatabaseReader.Read(project.Game, assemblyKitPath, stop));
+            // Taken here rather than in the background: the map's land and sea regions as they are
+            // when the read starts, not while they are being edited.
+            var isSeaByRegion = project.MapHexFile.GetIsSeaByRegion();
+
+            return new DatabaseSource("from the Assembly Kit",
+                stop => AssemblyKit.AssemblyKitDatabaseReader.Read(project.Game, assemblyKitPath, isSeaByRegion, stop));
         }
 
         private bool FinishReadingDatabase(Project project, int readNumber, DatabaseSource source, IReadOnlyDictionary<string, DatabaseTable> tables, Exception failure)

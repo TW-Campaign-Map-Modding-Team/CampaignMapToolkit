@@ -145,6 +145,28 @@ namespace CAIME
 
         public List<string>                 LandRegions             { get; private set; }
         public List<string>                 SeaRegions              { get; private set; }
+
+        /// <summary>
+        /// Whether each of the map's regions is sea, by key: the database's "regions.is_sea", whichever
+        /// source it is read from. The map, not the database, decides which regions are land and sea,
+        /// as the Assembly Kit's builder does.
+        /// </summary>
+        public IReadOnlyDictionary<string, bool> GetIsSeaByRegion()
+        {
+            var result = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var region in LandRegions ?? Enumerable.Empty<string>())
+            {
+                result[region] = false;
+            }
+
+            foreach (var region in SeaRegions ?? Enumerable.Empty<string>())
+            {
+                result[region] = true;
+            }
+
+            return result;
+        }
         public List<string>                 LandGroundTypes         { get; private set; }
         public List<string>                 SeaGroundTypes          { get; private set; }
         public List<string>                 Climates                { get; private set; }

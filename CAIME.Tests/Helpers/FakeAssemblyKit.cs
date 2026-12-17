@@ -54,7 +54,8 @@ namespace CAIME.Tests.Helpers
 
         /// <summary>
         /// Every table a Warhammer 3 project needs, holding one region on
-        /// <paramref name="campaignMapName"/>: <c>test_region</c>, a sea region coloured 10, 20, 30.
+        /// <paramref name="campaignMapName"/>: <c>test_region</c>, coloured 10, 20, 30, which the
+        /// Assembly Kit's own is_sea calls sea.
         /// The one attrition row leaves out <c>show_vfx</c>, whose default is "true".
         /// </summary>
         public static void WriteWarhammer3Database(string assemblyKitPath, string campaignMapName)

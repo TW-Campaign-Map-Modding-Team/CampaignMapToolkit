@@ -12,16 +12,21 @@ namespace CAIME.AssemblyKit
     /// Assembly Kit's own export of its database, <c>raw_data\db</c>, which Dave writes. Each table
     /// is two files there: <c>TWaD_&lt;table&gt;.xml</c>, its schema, and <c>&lt;table&gt;.xml</c>,
     /// its records. Nothing is read through RPFM, and no mod is layered over the tables.
+    ///
+    /// The one value not taken from the Assembly Kit is "regions.is_sea": as on the RPFM read, the
+    /// open map's land and sea regions decide it, and a region the map does not have reads as land.
     /// </summary>
     public static class AssemblyKitDatabaseReader
     {
         /// <summary>
         /// Reads every table <paramref name="game"/> needs from the Assembly Kit at
-        /// <paramref name="assemblyKitPath"/>, keyed by table name. Throws a descriptive exception
-        /// when a table's files are missing or unreadable, and
+        /// <paramref name="assemblyKitPath"/>, keyed by table name, with "regions.is_sea" from
+        /// <paramref name="isSeaByRegion"/> (see <see cref="MapHexFile.GetIsSeaByRegion"/>). Throws a
+        /// descriptive exception when a table's files are missing or unreadable, and
         /// <see cref="OperationCanceledException"/> once <paramref name="stop"/> is cancelled.
         /// </summary>
-        public static IReadOnlyDictionary<string, DatabaseTable> Read(GameTemplate game, string assemblyKitPath, CancellationToken stop = default)
+        public static IReadOnlyDictionary<string, DatabaseTable> Read(
+            GameTemplate game, string assemblyKitPath, IReadOnlyDictionary<string, bool> isSeaByRegion, CancellationToken stop = default)
         {
             var dbFolder = GetDatabaseFolder(assemblyKitPath);
             if (Directory.Exists(dbFolder) == false)
@@ -38,6 +43,7 @@ namespace CAIME.AssemblyKit
                 tables[table] = ReadTable(dbFolder, table);
             }
 
+            SetRegionsSeaStatus(tables[Constants.TABLE_REGIONS], isSeaByRegion);
             return tables;
         }
 
@@ -70,6 +76,21 @@ namespace CAIME.AssemblyKit
             }
 
             return new DatabaseTable(ReadSchema(XDocument.Load(schemaPath)), XDocument.Load(rowsPath));
+        }
+
+        // Added to the schema when an Assembly Kit's regions table has no is_sea, as the RPFM read does.
+        private static void SetRegionsSeaStatus(DatabaseTable regions, IReadOnlyDictionary<string, bool> isSeaByRegion)
+        {
+            if (regions.Schema.Fields.Any(field => string.Equals(field.Name, "is_sea", StringComparison.OrdinalIgnoreCase)) == false)
+            {
+                regions.Schema.Fields.Add(XmlSchema.CreateField("is_sea", XmlSchemaFieldType.YesNo, false, "0"));
+            }
+
+            foreach (var region in regions.Rows.Root.Elements(Constants.TABLE_REGIONS))
+            {
+                var isSea = isSeaByRegion.TryGetValue((string)region.Element("key") ?? string.Empty, out var sea) && sea;
+                region.SetElementValue("is_sea", isSea ? "1" : "0");
+            }
         }
 
         private static XmlSchemaFieldType ParseFieldType(string fieldType)

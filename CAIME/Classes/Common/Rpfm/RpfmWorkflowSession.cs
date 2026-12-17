@@ -32,7 +32,7 @@ namespace CAIME.Rpfm
         /// <param name="mapHex">
         /// The project's already-loaded map. Its campaign map name decides which regions the region
         /// tables keep, and its land and sea regions are the source of "regions.is_sea" (see
-        /// <see cref="RestrictRegionsToThisMap"/> and <see cref="BuildRegionSeaStatus"/>).
+        /// <see cref="RestrictRegionsToThisMap"/> and <see cref="MapHexFile.GetIsSeaByRegion"/>).
         /// </param>
         public RpfmWorkflowSession(GameTemplate game, string rpfmFolder, string modPackName, MapHexFile mapHex)
         {
@@ -45,7 +45,7 @@ namespace CAIME.Rpfm
             _modPackName     = modPackName;
             _rpfmFolder      = rpfmFolder;
             _campaignMapName = mapHex.CampaignMapName;
-            _regionIsSeaByKey = BuildRegionSeaStatus(mapHex);
+            _regionIsSeaByKey = mapHex.GetIsSeaByRegion();
         }
 
         /// <summary>
@@ -221,31 +221,13 @@ namespace CAIME.Rpfm
         }
 
         // "regions.is_sea", which tells land regions from sea, is in no pack's table; it is filled in
-        // from the open map (see BuildRegionSeaStatus).
+        // from the open map (see MapHexFile.GetIsSeaByRegion).
         private static IEnumerable<XmlSchemaField> FieldsNoPackCarries(string table)
         {
             if (string.Equals(table, Constants.TABLE_REGIONS, StringComparison.OrdinalIgnoreCase))
             {
                 yield return XmlSchema.CreateField("is_sea", XmlSchemaFieldType.YesNo, false, "0");
             }
-        }
-
-        // Which regions this map treats as sea; no pack's table has "regions.is_sea", so the open map is the source.
-        private static IReadOnlyDictionary<string, bool> BuildRegionSeaStatus(MapHexFile mapHex)
-        {
-            var result = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var region in mapHex.LandRegions ?? Enumerable.Empty<string>())
-            {
-                result[region] = false;
-            }
-
-            foreach (var region in mapHex.SeaRegions ?? Enumerable.Empty<string>())
-            {
-                result[region] = true;
-            }
-
-            return result;
         }
     }
 }
