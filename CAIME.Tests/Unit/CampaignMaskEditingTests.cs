@@ -181,10 +181,10 @@ namespace CAIME.Tests.Unit
             mask.SetMasked(2, 1, WIDTH, HEIGHT, true);
             map.SetCampaignMasks(new[] { mask });
 
-            Assert.IsTrue(map.ResizeMapHex(WIDTH + 2, HEIGHT, 1, 1, 0, 0));
+            map.ResizeMapHex(new MapPadding(2, 0, 0, 0));
 
             Assert.AreSame(mask, map.CampaignMasks.Single());
-            Assert.IsTrue(mask.IsMasked(3, 1, WIDTH + 2));
+            Assert.IsTrue(mask.IsMasked(4, 1, WIDTH + 2));
         }
 
         [TestMethod]
