@@ -61,12 +61,36 @@ namespace CAIME
         }
 
         /// <summary>
-        /// Every region in the <c>regions</c> table, whichever map it is on. Only the map's own say
-        /// whether they are sea; the rest read as land.
+        /// The table that ties a layer's entries to a campaign map, for the layers whose
+        /// <see cref="Entries"/> are this map's only (regions and areas of interest); null for the rest.
         /// </summary>
-        public static List<DatabaseSwatchEntry> AllRegions(DatabaseViewModel database)
+        public static string AssociationTable(LayerType layer)
         {
-            return Select(database.CachedAllRegions, r => new DatabaseSwatchEntry(r.Key, r.IsSea));
+            switch (layer)
+            {
+                case LayerType.Regions:         return Constants.TABLE_CAMPAIGN_MAP_REGIONS;
+                case LayerType.AreasOfInterest: return Constants.TABLE_CAMPAIGN_MAP_AREAS_OF_INTEREST;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Every database row for a layer, whichever map it is on: the whole <c>regions</c> table, and
+        /// every map's areas of interest. The other layers are game-wide anyway, so this is
+        /// <see cref="Entries"/>. Only this map's regions say whether they are sea; the rest read as land.
+        /// </summary>
+        public static List<DatabaseSwatchEntry> AllEntries(DatabaseViewModel database, LayerType layer)
+        {
+            switch (layer)
+            {
+                case LayerType.Regions:
+                    return Select(database.CachedAllRegions, r => new DatabaseSwatchEntry(r.Key, r.IsSea));
+                case LayerType.AreasOfInterest:
+                    return Select(database.CachedAllAreasOfInterest, a => new DatabaseSwatchEntry(a.Key, false));
+            }
+
+            return Entries(database, layer);
         }
 
         /// <summary>The swatches the map has for a layer, land before sea.</summary>

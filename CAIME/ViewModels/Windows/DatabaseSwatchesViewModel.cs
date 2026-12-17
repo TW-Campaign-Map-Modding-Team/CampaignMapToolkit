@@ -18,8 +18,17 @@ namespace CAIME.ViewModels
         public string Key   { get; }
         public bool   IsSea { get; }
 
-        /// <summary>For regions: whether this map's campaign_map_regions rows name it.</summary>
+        /// <summary>
+        /// For regions and areas of interest: whether this map's rows of campaign_map_regions or
+        /// campaign_map_areas_of_interest name it.
+        /// </summary>
         public bool IsAssociated { get; }
+
+        /// <summary>For regions and areas of interest: whether the entry is another map's, not this one's.</summary>
+        public bool IsUnassociated { get; }
+
+        /// <summary>For regions and areas of interest, what the row's tooltip says about the map it is on.</summary>
+        public string AssociationNote { get; }
 
         private bool isInMap;
         public bool IsInMap
@@ -32,12 +41,19 @@ namespace CAIME.ViewModels
             }
         }
 
-        public DatabaseEntryItem(string key, bool isSea, bool isInMap, bool isAssociated)
+        /// <param name="associationTable">The table that ties entries to a map, or null if the layer has none.</param>
+        public DatabaseEntryItem(string key, bool isSea, bool isInMap, bool isAssociated, string associationTable = null)
         {
             Key          = key;
             IsSea        = isSea;
             IsAssociated = isAssociated;
             this.isInMap = isInMap;
+
+            if (associationTable != null)
+            {
+                IsUnassociated  = isAssociated == false;
+                AssociationNote = isAssociated ? $"On this map in {associationTable}" : $"Not on this map in {associationTable}";
+            }
         }
     }
 
@@ -142,10 +158,35 @@ namespace CAIME.ViewModels
         public string    Header { get; }
 
         /// <summary>
-        /// Whether the layer's entries are split into the map's own and the rest: true for regions,
-        /// which list the whole regions table and mark this map's campaign_map_regions rows.
+        /// Whether the layer's entries are split into the map's own and the rest: true for regions and
+        /// areas of interest, which list every map's entries and highlight this map's.
         /// </summary>
         public bool HasAssociatedEntries { get; }
+
+        /// <summary>
+        /// The table that ties the layer's entries to this map (campaign_map_regions or
+        /// campaign_map_areas_of_interest), or null when <see cref="HasAssociatedEntries"/> is false.
+        /// </summary>
+        public string AssociationTable { get; }
+
+        /// <summary>The tooltip of the Add all associated button.</summary>
+        public string AddAssociatedToolTip => $"Add everything this map's {AssociationTable} rows name (highlighted)";
+
+        /// <summary>The tooltip of the Hide unassociated box.</summary>
+        public string HideUnassociatedToolTip => $"Show only the entries this map's {AssociationTable} rows name";
+
+        private bool hideUnassociated;
+        /// <summary>Whether the database list shows only this map's entries. Off at first.</summary>
+        public bool HideUnassociated
+        {
+            get => hideUnassociated;
+            set
+            {
+                hideUnassociated = value;
+                OnPropertyChanged(nameof(HideUnassociated));
+                DatabaseEntriesView.Refresh();
+            }
+        }
 
         /// <summary>Every database entry for the layer, land before sea, by key.</summary>
         public ObservableCollection<DatabaseEntryItem> DatabaseEntries { get; }
@@ -184,14 +225,14 @@ namespace CAIME.ViewModels
             get
             {
                 // Swatches the map will have without the database row they need: its own, and for regions
-                // any addition that is not one of this map's campaign_map_regions rows.
+                // and areas of interest any addition that is not one of this map's rows.
                 var extra = MapSwatches.Count(s => s.IsInDatabase == false && s.IsPendingRemoval == false);
                 if (HasAssociatedEntries)
                 {
                     extra += PendingAdds.Count(c => _databaseEntriesByKey[c.Key].IsAssociated == false);
                 }
 
-                if (HasAssociatedEntries)
+                if (Layer == LayerType.Regions)
                 {
                     var missing = DatabaseEntries.Count(e => e.IsAssociated && e.IsInMap == false);
                     if (missing == 0 && extra == 0)
@@ -204,6 +245,15 @@ namespace CAIME.ViewModels
                            "reports each as an error.";
                 }
 
+                if (HasAssociatedEntries)
+                {
+                    var inMap   = MapSwatches.Count(s => s.IsPendingRemoval == false) + PendingAdds.Count();
+                    var missing = DatabaseEntries.Count(e => e.IsAssociated && e.IsInMap == false);
+                    return $"The map needs only the entries it paints with. Highlighted: this map's {AssociationTable} rows. " +
+                           $"After OK: {inMap} in the map, {missing} more of this map's in the database." +
+                           (extra > 0 ? $" {extra} in the map are not among this map's rows." : string.Empty);
+                }
+
                 var count = MapSwatches.Count(s => s.IsPendingRemoval == false) + Changes.Count(c => c.IsAddition);
                 return $"The map needs only the entries it paints with. After OK: {count} in the map, " +
                        $"{DatabaseEntries.Count(e => e.IsInMap == false)} more in the database." +
@@ -212,8 +262,9 @@ namespace CAIME.ViewModels
         }
 
         /// <param name="associatedKeys">
-        /// For regions, this map's campaign_map_regions rows, highlighted among <paramref name="databaseEntries"/>
-        /// (the whole regions table); null for the other layers.
+        /// For regions and areas of interest, this map's rows of campaign_map_regions or
+        /// campaign_map_areas_of_interest, highlighted among <paramref name="databaseEntries"/> (every
+        /// map's); null for the other layers.
         /// </param>
         public DatabaseSwatchesLayerViewModel(LayerType layer, IEnumerable<DatabaseSwatchEntry> databaseEntries,
                                               IEnumerable<string> associatedKeys,
@@ -222,6 +273,7 @@ namespace CAIME.ViewModels
             Layer                = layer;
             Header               = HeaderFor(layer);
             HasAssociatedEntries = associatedKeys != null;
+            AssociationTable     = HasAssociatedEntries ? DatabaseSwatches.AssociationTable(layer) : null;
 
             var associated   = new HashSet<string>(associatedKeys ?? Enumerable.Empty<string>());
             var databaseKeys = new HashSet<string>();
@@ -230,7 +282,7 @@ namespace CAIME.ViewModels
             DatabaseEntries = new ObservableCollection<DatabaseEntryItem>(
                 databaseEntries.Where(e => databaseKeys.Add(e.Key))
                                .OrderBy(e => e.IsSea).ThenBy(e => e.Key, StringComparer.Ordinal)
-                               .Select(e => new DatabaseEntryItem(e.Key, e.IsSea, mapKeys.Contains(e.Key), associated.Contains(e.Key))));
+                               .Select(e => new DatabaseEntryItem(e.Key, e.IsSea, mapKeys.Contains(e.Key), associated.Contains(e.Key), AssociationTable)));
             _databaseEntriesByKey = DatabaseEntries.ToDictionary(e => e.Key);
 
             MapSwatches = mapEntries.OrderBy(e => e.IsSea).ThenBy(e => e.Key, StringComparer.Ordinal)
@@ -240,8 +292,7 @@ namespace CAIME.ViewModels
             _mapSwatchesByKey = MapSwatches.ToDictionary(s => s.Key);
 
             DatabaseEntriesView = CollectionViewSource.GetDefaultView(DatabaseEntries);
-            DatabaseEntriesView.Filter = o => filter.Length == 0 ||
-                                              ((DatabaseEntryItem)o).Key.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
+            DatabaseEntriesView.Filter = o => IsShown((DatabaseEntryItem)o);
 
             AddCommand           = new RelayCommand<IList>(items => Add(Cast<DatabaseEntryItem>(items)));
             AddAllCommand        = new RelayCommand<object>(_ => Add(DatabaseEntriesView.Cast<DatabaseEntryItem>()), _ => HasAssociatedEntries == false);
@@ -251,8 +302,20 @@ namespace CAIME.ViewModels
             DiscardCommand       = new RelayCommand<IList>(items => Discard(Cast<SwatchChangeItem>(items)));
         }
 
-        // Why a map swatch's database row is missing, or null if it is there. A region needs to be one
-        // of this map's campaign_map_regions rows, not just a row of the regions table.
+        // Whether the database list shows an entry: its key matches the filter, and it is this map's
+        // when the others are hidden.
+        private bool IsShown(DatabaseEntryItem entry)
+        {
+            if (hideUnassociated && HasAssociatedEntries && entry.IsAssociated == false)
+            {
+                return false;
+            }
+
+            return filter.Length == 0 || entry.Key.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        // Why a map swatch's database row is missing, or null if it is there. A region or area of
+        // interest needs to be one of this map's rows, not just any map's.
         private string Problem(string key, HashSet<string> databaseKeys, HashSet<string> associated)
         {
             if (databaseKeys.Contains(key) == false)
@@ -260,7 +323,7 @@ namespace CAIME.ViewModels
                 return "not in the database";
             }
 
-            return HasAssociatedEntries && associated.Contains(key) == false ? "not in campaign_map_regions for this map" : null;
+            return HasAssociatedEntries && associated.Contains(key) == false ? $"not in {AssociationTable} for this map" : null;
         }
 
         /// <summary>
@@ -434,10 +497,10 @@ namespace CAIME.ViewModels
             var layers = new HashSet<LayerType>(mapLayers);
             Tabs = DatabaseSwatches.Layers
                 .Where(layers.Contains)
-                .Select(layer => layer == LayerType.Regions
-                    // Regions list the whole regions table, with this map's campaign_map_regions rows highlighted.
+                .Select(layer => DatabaseSwatches.AssociationTable(layer) != null
+                    // Regions and areas of interest list every map's, with this map's highlighted.
                     ? new DatabaseSwatchesLayerViewModel(layer,
-                        DatabaseSwatches.AllRegions(database),
+                        DatabaseSwatches.AllEntries(database, layer),
                         DatabaseSwatches.Entries(database, layer).Select(e => e.Key),
                         DatabaseSwatches.MapEntries(map, layer),
                         DatabaseSwatches.HexCounts(map, layer))

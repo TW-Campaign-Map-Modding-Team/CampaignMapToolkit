@@ -56,6 +56,14 @@
                            Text="In the database (read only)" />
 
                 <DockPanel Grid.Row="1" Grid.Column="0" Margin="0 0 0 5">
+                    <CheckBox DockPanel.Dock="Right"
+                              Content="Hide unassociated"
+                              Foreground="White"
+                              VerticalAlignment="Center"
+                              Margin="8 0 0 0"
+                              ToolTip="{Binding HideUnassociatedToolTip}"
+                              IsChecked="{Binding HideUnassociated}"
+                              Visibility="{Binding HasAssociatedEntries, Converter={StaticResource BoolToVisibility}}" />
                     <TextBlock DockPanel.Dock="Left"
                                Text="Filter:"
                                Foreground="White"
@@ -93,11 +101,15 @@
                                 <DataTrigger Binding="{Binding IsInMap}" Value="False">
                                     <Setter TargetName="row" Property="Margin" Value="16 0 0 0" />
                                 </DataTrigger>
-                                <!-- Regions: this map's campaign_map_regions rows among the whole regions table. -->
+                                <!-- Regions and areas of interest: this map's rows among every map's. -->
                                 <DataTrigger Binding="{Binding IsAssociated}" Value="True">
                                     <Setter TargetName="key" Property="Foreground" Value="Khaki" />
                                     <Setter TargetName="key" Property="FontWeight" Value="SemiBold" />
-                                    <Setter TargetName="row" Property="ToolTip" Value="On this map in campaign_map_regions" />
+                                    <Setter TargetName="row" Property="ToolTip" Value="{Binding AssociationNote}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsUnassociated}" Value="True">
+                                    <Setter TargetName="key" Property="Foreground" Value="#FF9AA8B8" />
+                                    <Setter TargetName="row" Property="ToolTip" Value="{Binding AssociationNote}" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding IsInMap}" Value="True">
                                     <Setter TargetName="row" Property="Opacity" Value="0.45" />
@@ -128,7 +140,7 @@
                             Style="{StaticResource ArrowButton}"
                             Command="{Binding AddAllCommand}" />
                     <Button Content="Add all associated →"
-                            ToolTip="Add every region this map's campaign_map_regions rows name (highlighted)"
+                            ToolTip="{Binding AddAssociatedToolTip}"
                             Style="{StaticResource ArrowButton}"
                             Visibility="{Binding HasAssociatedEntries, Converter={StaticResource BoolToVisibility}}"
                             Command="{Binding AddAssociatedCommand}" />

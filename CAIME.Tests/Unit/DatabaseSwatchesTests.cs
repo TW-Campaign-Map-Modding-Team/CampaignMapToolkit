@@ -42,7 +42,12 @@ namespace CAIME.Tests.Unit
                 },
                 CachedClimates        = new List<DBClimate>   { new DBClimate { Key = "temperate" }, new DBClimate { Key = "desert" } },
                 CachedAttritions      = new List<DBAttrition> { new DBAttrition { Key = "none" } },
-                CachedAreasOfInterest = new List<DBAreaOfInterest>(),
+                // campaign_map_areas_of_interest: none and aoi_here on this map, aoi_elsewhere on another.
+                CachedAreasOfInterest    = new List<DBAreaOfInterest> { new DBAreaOfInterest { Key = "none" }, new DBAreaOfInterest { Key = "aoi_here" } },
+                CachedAllAreasOfInterest = new List<DBAreaOfInterest>
+                {
+                    new DBAreaOfInterest { Key = "none" }, new DBAreaOfInterest { Key = "aoi_here" }, new DBAreaOfInterest { Key = "aoi_elsewhere" },
+                },
             };
         }
 
@@ -184,6 +189,52 @@ namespace CAIME.Tests.Unit
             tab.AddAssociatedCommand.Execute(null);
 
             CollectionAssert.AreEqual(new[] { "land_c" }, tab.PendingAdds.Select(c => c.Key).ToList());
+        }
+
+        [TestMethod]
+        public void HideUnassociated_IsOffAtFirst_AndShowsOnlyThisMapsEntries()
+        {
+            var map = MapHexHarness.BuildGrid(2, 2);
+            var tab = Tab(new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers), LayerType.Regions);
+
+            Assert.IsFalse(tab.HideUnassociated);
+            Assert.AreEqual(4, tab.DatabaseEntriesView.Cast<DatabaseEntryItem>().Count());
+
+            tab.HideUnassociated = true;
+
+            CollectionAssert.AreEquivalent(new[] { "land_a", "land_c", "sea_a" },
+                                           tab.DatabaseEntriesView.Cast<DatabaseEntryItem>().Select(e => e.Key).ToList());
+        }
+
+        [TestMethod]
+        public void AreasOfInterestTab_ListsEveryMapsAreas_AndWorksLikeTheRegionsTab()
+        {
+            var map = MapHexHarness.BuildGrid(2, 2);
+            var tab = Tab(new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers), LayerType.AreasOfInterest);
+
+            CollectionAssert.AreEquivalent(new[] { "aoi_elsewhere", "aoi_here", "none" }, tab.DatabaseEntries.Select(e => e.Key).ToList());
+            CollectionAssert.AreEquivalent(new[] { "aoi_here", "none" }, tab.DatabaseEntries.Where(e => e.IsAssociated).Select(e => e.Key).ToList());
+            Assert.IsTrue(tab.DatabaseEntries.Single(e => e.Key == "aoi_elsewhere").IsUnassociated);
+            Assert.AreEqual("campaign_map_areas_of_interest", tab.AssociationTable);
+            Assert.IsFalse(tab.AddAllCommand.CanExecute(null));
+
+            tab.AddAssociatedCommand.Execute(null);
+            CollectionAssert.AreEqual(new[] { "aoi_here" }, tab.PendingAdds.Select(c => c.Key).ToList());
+            Assert.IsFalse(tab.PendingAdds.Single().CanChooseSea);
+
+            tab.HideUnassociated = true;
+            Assert.IsFalse(tab.DatabaseEntriesView.Cast<DatabaseEntryItem>().Any(e => e.Key == "aoi_elsewhere"));
+        }
+
+        [TestMethod]
+        public void AMapAreaOfInterestFromAnotherMap_IsMarked()
+        {
+            var map = MapHexHarness.BuildGrid(2, 2);
+            MapHexHarness.SetProperty(map, nameof(MapHexFile.AreasOfInterest), new List<string> { "aoi_elsewhere", "none" });
+            var tab = Tab(new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers), LayerType.AreasOfInterest);
+
+            StringAssert.Contains(tab.MapSwatches.Single(s => s.Key == "aoi_elsewhere").Note, "not in campaign_map_areas_of_interest for this map");
+            StringAssert.Contains(tab.Summary, "1 in the map are not among this map's rows");
         }
 
         [TestMethod]

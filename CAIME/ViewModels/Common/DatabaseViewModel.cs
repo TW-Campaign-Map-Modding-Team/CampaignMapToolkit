@@ -35,6 +35,12 @@ namespace CAIME
         public List<DBAttrition>        CachedAttritions;
         public List<DBClimate>          CachedClimates;
         public List<DBAreaOfInterest>   CachedAreasOfInterest;
+
+        /// <summary>
+        /// Every row of campaign_map_areas_of_interest, whichever map it is for. Only the Database
+        /// Swatches window lists them; everything else uses <see cref="CachedAreasOfInterest"/>.
+        /// </summary>
+        public List<DBAreaOfInterest>   CachedAllAreasOfInterest;
         public List<DBRoad>             CachedRoads;
 
         /// <summary>
@@ -55,6 +61,7 @@ namespace CAIME
             CachedAttritions            = new List<DBAttrition>();
             CachedClimates              = new List<DBClimate>();
             CachedAreasOfInterest       = new List<DBAreaOfInterest>();
+            CachedAllAreasOfInterest    = new List<DBAreaOfInterest>();
             CachedRoads                 = new List<DBRoad>();
             CachedRegionsToProvinces    = new List<DBRegionToProvince>();
         }
@@ -77,6 +84,7 @@ namespace CAIME
         private void ResetDatabase()
         {
             CachedAreasOfInterest.Clear();
+            CachedAllAreasOfInterest.Clear();
             CachedAttritions.Clear();
             CampaignName = null;
             CachedClimates.Clear();
@@ -331,6 +339,7 @@ namespace CAIME
         private void CacheAreasOfInterest(GameTemplate game)
         {
             CachedAreasOfInterest.Clear();
+            CachedAllAreasOfInterest.Clear();
 
             if (game == GameTemplate.Three_Kingdoms ||
                 game == GameTemplate.Warhammer3)
@@ -338,6 +347,12 @@ namespace CAIME
                 var table_areas_of_interest = GetTable(Constants.TABLE_CAMPAIGN_MAP_AREAS_OF_INTEREST);
                 foreach (DataRow dr in table_areas_of_interest.Rows)
                 {
+                    CachedAllAreasOfInterest.Add(new DBAreaOfInterest()
+                    {
+                        Id = CachedAllAreasOfInterest.Count,
+                        Key = dr.Field<string>("key"),
+                    });
+
                     var campaign_map_name = dr.Field<string>("campaign_map");
                     if (campaign_map_name != _campaignMapName)
                     {
