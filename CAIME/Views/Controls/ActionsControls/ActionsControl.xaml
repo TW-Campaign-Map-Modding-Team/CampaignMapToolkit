@@ -14,12 +14,12 @@
         <Grid VerticalAlignment="Center"
               HorizontalAlignment="Center">
 
+        <!-- Three equal columns, so the buttons line up; Align Ground/Region Type spans two. -->
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
+            <ColumnDefinition Width="82"/>
+            <ColumnDefinition Width="82"/>
+            <ColumnDefinition Width="82"/>
+        </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
