@@ -238,6 +238,19 @@ namespace CAIME.Tests.Unit
         }
 
         [TestMethod]
+        public void AMapThatListsAKeyTwice_StillOpens()
+        {
+            var map = MapHexHarness.BuildGrid(2, 2);
+            MapHexHarness.SetProperty(map, nameof(MapHexFile.Climates), new List<string> { "temperate", "temperate" });
+
+            var tab = Tab(new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers), LayerType.Climates);
+
+            Assert.AreEqual(2, tab.MapSwatches.Count);
+            tab.Remove(tab.MapSwatches.Take(1));
+            Assert.AreEqual(1, tab.PendingRemovals.Count());
+        }
+
+        [TestMethod]
         public void AMapRegionFromAnotherMap_IsMarkedAsNotInCampaignMapRegions()
         {
             var map = MapHexHarness.BuildGrid(2, 2);

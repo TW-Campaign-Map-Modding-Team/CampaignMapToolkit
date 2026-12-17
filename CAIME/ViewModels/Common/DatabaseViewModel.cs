@@ -38,7 +38,7 @@ namespace CAIME
 
         /// <summary>
         /// Every row of campaign_map_areas_of_interest, whichever map it is for. Only the Database
-        /// Swatches window lists them; everything else uses <see cref="CachedAreasOfInterest"/>.
+        /// Importer window lists them; everything else uses <see cref="CachedAreasOfInterest"/>.
         /// </summary>
         public List<DBAreaOfInterest>   CachedAllAreasOfInterest;
         public List<DBRoad>             CachedRoads;

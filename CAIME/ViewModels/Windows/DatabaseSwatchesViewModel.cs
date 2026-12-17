@@ -289,7 +289,12 @@ namespace CAIME.ViewModels
                                     .Select(e => new MapSwatchItem(e.Key, e.IsSea, hexCounts.TryGetValue(e.Key, out var count) ? count : 0,
                                                                    Problem(e.Key, databaseKeys, associated)))
                                     .ToList();
-            _mapSwatchesByKey = MapSwatches.ToDictionary(s => s.Key);
+            // A broken map.hex can list a key twice (in its land and sea lists, say): the first one wins.
+            _mapSwatchesByKey = new Dictionary<string, MapSwatchItem>();
+            foreach (var swatch in MapSwatches.Where(s => _mapSwatchesByKey.ContainsKey(s.Key) == false))
+            {
+                _mapSwatchesByKey.Add(swatch.Key, swatch);
+            }
 
             DatabaseEntriesView = CollectionViewSource.GetDefaultView(DatabaseEntries);
             DatabaseEntriesView.Filter = o => IsShown((DatabaseEntryItem)o);
