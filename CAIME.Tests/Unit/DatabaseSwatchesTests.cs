@@ -1,0 +1,222 @@
+using System.Collections.Generic;
+using System.Linq;
+using CAIME.Models;
+using CAIME.Tests.Helpers;
+using CAIME.ViewModels;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace CAIME.Tests.Unit
+{
+    /// <summary>
+    /// Covers <see cref="DatabaseSwatches"/> and the Database Swatches window's view models: what the
+    /// database offers against what the map has, staging adds and removals, and applying them to the
+    /// map. The database is only ever read.
+    /// </summary>
+    [TestClass]
+    public class DatabaseSwatchesTests
+    {
+        // The harness map: land regions land_a, land_b; sea region sea_a; ground types grassland,
+        // forest (land) and ocean (sea); climate temperate; attrition none; area of interest none.
+        private static DatabaseViewModel Database()
+        {
+            return new DatabaseViewModel
+            {
+                CachedRegions = new List<DBRegion>
+                {
+                    new DBRegion { Key = "land_a" },
+                    new DBRegion { Key = "land_c" },
+                    new DBRegion { Key = "sea_a", IsSea = true },
+                },
+                CachedGroundTypes = new List<DBGroundType>
+                {
+                    new DBGroundType { Key = "forest" },
+                    new DBGroundType { Key = "grassland" },
+                    new DBGroundType { Key = "mountain" },
+                    new DBGroundType { Key = "ocean", IsSea = true },
+                    new DBGroundType { Key = "sea_lake", IsSea = true },
+                },
+                CachedClimates        = new List<DBClimate>   { new DBClimate { Key = "temperate" }, new DBClimate { Key = "desert" } },
+                CachedAttritions      = new List<DBAttrition> { new DBAttrition { Key = "none" } },
+                CachedAreasOfInterest = new List<DBAreaOfInterest>(),
+            };
+        }
+
+        private static readonly LayerType[] AllLayers =
+        {
+            LayerType.Regions, LayerType.GroundTypes, LayerType.Climates, LayerType.Attritions, LayerType.AreasOfInterest, LayerType.Roads,
+        };
+
+        private static DatabaseSwatchesLayerViewModel Tab(DatabaseSwatchesViewModel viewModel, LayerType layer)
+        {
+            return viewModel.Tabs.Single(t => t.Layer == layer);
+        }
+
+        [TestMethod]
+        public void HexCounts_CountTheHexesPaintedWithEachSwatch()
+        {
+            var map = MapHexHarness.BuildGrid(4, 2, hex => hex.ClimateIndex = (sbyte)(hex.Index < 3 ? 0 : Hex.INVALID_CLIMATE_INDEX));
+
+            var counts = DatabaseSwatches.HexCounts(map, LayerType.Climates);
+
+            Assert.AreEqual(3, counts["temperate"]);
+            Assert.AreEqual(1, counts.Count);
+        }
+
+        [TestMethod]
+        public void Tabs_AreTheDatabaseLayersTheMapHas()
+        {
+            var map = MapHexHarness.BuildGrid(2, 2);
+
+            var viewModel = new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null),
+                                                          new[] { LayerType.Roads, LayerType.Climates, LayerType.Regions });
+
+            CollectionAssert.AreEqual(new[] { LayerType.Regions, LayerType.Climates }, viewModel.Tabs.Select(t => t.Layer).ToList());
+        }
+
+        [TestMethod]
+        public void DatabaseList_ListsEveryEntry_AndMarksTheOnesTheMapHas()
+        {
+            var map  = MapHexHarness.BuildGrid(2, 2);
+            var tab  = Tab(new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers), LayerType.GroundTypes);
+
+            CollectionAssert.AreEqual(new[] { "forest", "grassland", "mountain", "ocean", "sea_lake" }, tab.DatabaseEntries.Select(e => e.Key).ToList());
+            CollectionAssert.AreEqual(new[] { "forest", "grassland", "ocean" }, tab.DatabaseEntries.Where(e => e.IsInMap).Select(e => e.Key).ToList());
+            Assert.IsFalse(tab.HasChanges);
+        }
+
+        [TestMethod]
+        public void Add_StagesAnAddition_AndDiscardingItUndoesThat()
+        {
+            var map   = MapHexHarness.BuildGrid(2, 2);
+            var tab   = Tab(new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers), LayerType.GroundTypes);
+            var entry = tab.DatabaseEntries.Single(e => e.Key == "sea_lake");
+
+            tab.Add(new[] { entry });
+
+            var added = tab.Changes.Single();
+            Assert.AreEqual("sea_lake", added.Key);
+            Assert.IsTrue(added.IsAddition);
+            Assert.IsTrue(added.IsSea);
+            Assert.IsTrue(entry.IsInMap);
+            Assert.AreEqual(3, tab.MapSwatches.Count, "The map list shows the map as it is now.");
+            Assert.AreEqual(5, tab.DatabaseEntries.Count, "The database list never changes.");
+
+            tab.Discard(new[] { added });
+
+            Assert.IsFalse(entry.IsInMap);
+            Assert.IsFalse(tab.HasChanges);
+        }
+
+        [TestMethod]
+        public void Add_SkipsEntriesTheMapAlreadyHas()
+        {
+            var map = MapHexHarness.BuildGrid(2, 2);
+            var tab = Tab(new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers), LayerType.GroundTypes);
+
+            tab.Add(tab.DatabaseEntries);
+
+            CollectionAssert.AreEquivalent(new[] { "mountain", "sea_lake" }, tab.PendingAdds.Select(s => s.Key).ToList());
+            Assert.AreEqual(2, tab.Changes.Count);
+        }
+
+        [TestMethod]
+        public void AddingBackASwatchBeingRemoved_DropsTheRemoval()
+        {
+            var map = MapHexHarness.BuildGrid(2, 2, hex => hex.ClimateIndex = 0);
+            var tab = Tab(new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers), LayerType.Climates);
+            var own = tab.MapSwatches.Single(s => s.Key == "temperate");
+
+            tab.Remove(new[] { own });
+            Assert.AreEqual("temperate", tab.PendingRemovals.Single().Key);
+            Assert.AreEqual(4, tab.PendingRemovals.Single().HexCount);
+            Assert.IsTrue(own.IsPendingRemoval);
+            Assert.IsFalse(tab.DatabaseEntries.Single(e => e.Key == "temperate").IsInMap);
+
+            tab.Add(tab.DatabaseEntries.Where(e => e.Key == "temperate"));
+
+            Assert.IsFalse(own.IsPendingRemoval);
+            Assert.IsTrue(tab.DatabaseEntries.Single(e => e.Key == "temperate").IsInMap);
+            Assert.IsFalse(tab.HasChanges, "Adding back a swatch being removed drops the removal, rather than adding it again.");
+        }
+
+        [TestMethod]
+        public void MapSwatchesNotInTheDatabase_AreMarked_AndCanBeRemoved()
+        {
+            var map = MapHexHarness.BuildGrid(2, 2);
+            var tab = Tab(new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers), LayerType.Regions);
+
+            var landB = tab.MapSwatches.Single(s => s.Key == "land_b");
+            Assert.IsFalse(landB.IsInDatabase);
+            StringAssert.Contains(landB.Note, "not in the database");
+
+            tab.Remove(new[] { landB });
+
+            Assert.AreEqual("land_b", tab.PendingRemovals.Single().Key);
+            Assert.IsFalse(tab.DatabaseEntries.Any(e => e.Key == "land_b"), "Removing never adds to the database list.");
+        }
+
+        [TestMethod]
+        public void RegionsSummary_ReportsWhereTheMapAndTheDatabaseDiffer()
+        {
+            var map = MapHexHarness.BuildGrid(2, 2);
+            var tab = Tab(new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers), LayerType.Regions);
+
+            StringAssert.Contains(tab.Summary, "1 will not be in the map and 1 not in the database");
+
+            tab.Add(tab.DatabaseEntries);
+            tab.Remove(tab.MapSwatches.Where(s => s.IsInDatabase == false));
+
+            StringAssert.Contains(tab.Summary, "will match");
+        }
+
+        [TestMethod]
+        public void DiscardingARemoval_LeavesTheMapsSwatchAlone()
+        {
+            var map   = MapHexHarness.BuildGrid(2, 2);
+            var tab   = Tab(new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers), LayerType.GroundTypes);
+            var ocean = tab.MapSwatches.Single(s => s.Key == "ocean");
+
+            tab.Remove(new[] { ocean });
+            tab.Discard(tab.Changes);
+
+            Assert.IsFalse(ocean.IsPendingRemoval);
+            Assert.IsTrue(tab.DatabaseEntries.Single(e => e.Key == "ocean").IsInMap);
+            Assert.IsFalse(tab.HasChanges);
+        }
+
+        [TestMethod]
+        public void Filter_NarrowsTheDatabaseList_AndAddAllShownAddsOnlyThose()
+        {
+            var map = MapHexHarness.BuildGrid(2, 2);
+            var tab = Tab(new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers), LayerType.GroundTypes);
+
+            tab.Filter = "LAKE";
+            tab.AddAllCommand.Execute(null);
+
+            CollectionAssert.AreEqual(new[] { "sea_lake" }, tab.PendingAdds.Select(s => s.Key).ToList());
+        }
+
+        [TestMethod]
+        public void Apply_RemovesThenAddsOnTheMap_AndPaintedRemovalsNameTheUsedOnes()
+        {
+            var map       = MapHexHarness.BuildGrid(2, 2, hex => hex.ClimateIndex = 0);
+            var viewModel = new DatabaseSwatchesViewModel(Database(), map, new MapHexEditor(map, null), AllLayers);
+
+            var climates = Tab(viewModel, LayerType.Climates);
+            climates.Remove(climates.MapSwatches.ToList());
+            climates.Add(climates.DatabaseEntries.Where(e => e.Key == "desert"));
+
+            var groundTypes = Tab(viewModel, LayerType.GroundTypes);
+            groundTypes.Add(groundTypes.DatabaseEntries.Where(e => e.Key == "sea_lake"));
+
+            Assert.AreEqual("temperate", viewModel.PaintedRemovals.Single().Key);
+            Assert.AreEqual(4, viewModel.PaintedRemovals.Single().HexCount);
+
+            viewModel.Apply();
+
+            CollectionAssert.AreEqual(new[] { "desert" }, map.Climates);
+            CollectionAssert.Contains(map.SeaGroundTypes, "sea_lake");
+            Assert.IsTrue(map.HexData.All(h => h.ClimateIndex == Hex.INVALID_CLIMATE_INDEX), "Removing a swatch leaves its hexes with none.");
+        }
+    }
+}

@@ -517,6 +517,42 @@ The **Actions** section in the Sidebar lets you add, rename, and remove Swatches
 
 ---
 
+### Adding Swatches from the Database
+
+Instead of typing names one at a time with **New**, you can pick them from the game's database: **Edit → Swatches from database...**. The menu item is available once CAIME has finished reading the database through RPFM.
+
+The window has a tab for each layer whose swatches are named after database rows (Regions, Ground Types, Climates, Attritions and, in Warhammer III and Three Kingdoms, Areas of Interest), with three columns:
+
+```
+  ┌─ Database Swatches ───────────────────────────────────────────────────────────┐
+  │  [Regions] [Ground types] [Climates] [Attritions]                             │
+  │                                                                               │
+  │  In the database (read only)    Changes on OK            In the map now        │
+  │  Filter: [________]                                                           │
+  │    dense_forest                 + hills                  forest    100 hexes   │
+  │    desert          [ Add → ]    + sea_lake (sea)         grassland 100 hexes   │
+  │  ✓ grassland       [Add all →]  − forest  100 hexes      ocean (sea) 0 hexes   │
+  │  ✓ hills                          left with none                              │
+  │    mountain                                  [ ← Remove ]                      │
+  │  ✓ ocean (sea)                  [ Discard ]                                   │
+  │                                                                               │
+  │  The map needs only the entries it paints with. After OK: 4 in the map, ...   │
+  │                                                                    [OK][Cancel]│
+  └───────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **In the database** lists every entry the database has for the layer. It is only ever read: nothing in this window changes the database. Entries the map will have after OK are ticked and greyed. Type in **Filter** to narrow the list.
+- **In the map now** lists the map's swatches as they are, with how many hexes each is painted on. One marked *not in the database* has no row for it.
+- **Changes on OK** lists what OK will do: `+` adds a swatch, `−` removes one.
+
+To add swatches, select entries on the left and click **Add →**, or double-click one. **Add all shown →** adds every entry the list shows, so filter first to add a group. To remove swatches, select them on the right and click **← Remove**. To change your mind, select changes in the middle and click **Discard**.
+
+Nothing changes until you click **OK**. If any swatch you are removing is painted on the map, CAIME asks first: those hexes are left with none.
+
+> **The map doesn't need everything in the database.** Give it the ground types, climates, attritions and areas of interest it paints with. **Regions are the exception:** they must match your map's `campaign_map_regions` rows exactly, and the line under the lists on the Regions tab says how far apart the two are.
+
+---
+
 ### Renaming a Swatch
 
 1. Select the Swatch you want to rename from the **Swatch dropdown**.

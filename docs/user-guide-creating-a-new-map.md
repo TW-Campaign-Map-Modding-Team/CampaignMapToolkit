@@ -296,17 +296,11 @@ CAIME remembers the mod for this project, in `caime_metadata.json` next to `map.
 
 ### Adding Your Swatches
 
-The Swatches panel shows the swatches stored **in the map file**, not the database. Reading the database adds none, so a new map's Regions, Ground Types, Climates, Attritions and Areas of Interest panels start empty. Add swatches one at a time with the **New** button in the layer's Actions section (see [Creating a New Swatch](user-guide-painting-with-swatches.md#creating-a-new-swatch)), typing each name exactly as its key in the database. Or add them from the command line with [`fill-swatches`](user-guide-command-line-interface.md#filling-swatches-from-the-database), which checks each key against the database.
+The Swatches panel shows the swatches stored **in the map file**, not the database. Reading the database adds none, so a new map's Regions, Ground Types, Climates, Attritions and Areas of Interest panels start empty. Add swatches from the database with **Edit → Swatches from database...** (see [Adding Swatches from the Database](user-guide-painting-with-swatches.md#adding-swatches-from-the-database)): pick entries from the database's list and click OK. You can also add them one at a time with the **New** button in the layer's Actions section (see [Creating a New Swatch](user-guide-painting-with-swatches.md#creating-a-new-swatch)), typing each name exactly as its key in the database. From the command line, use [`fill-swatches`](user-guide-command-line-interface.md#filling-swatches-from-the-database).
 
 **A map does not need everything in the database.** Ground types, climates and attritions are game-wide, so the database lists every one the game has. Give the map only the ones it paints with. The validators report any hex left without one.
 
-**Regions are the exception.** The map's regions must match your map's `campaign_map_regions` rows exactly, one swatch for every row and no others; the Regions validator reports an error for any difference. Areas of interest (Warhammer III and Three Kingdoms) are also listed per map, in `campaign_map_areas_of_interest`. To add every region at once, close the map in CAIME and run:
-
-```
-CAIME.exe fill-swatches -m "{Projects folder}\YourMapName\map.hex" --layer regions --all
-```
-
-Then open the map again.
+**Regions are the exception.** The map's regions must match your map's `campaign_map_regions` rows exactly, one swatch for every row and no others; the Regions validator reports an error for any difference. Areas of interest (Warhammer III and Three Kingdoms) are also listed per map, in `campaign_map_areas_of_interest`. To add every region at once, open the **Regions** tab of **Edit → Swatches from database...** and click **Add all shown →**; the line under the lists says when the map and the database match.
 
 ---
 
@@ -495,11 +489,10 @@ File → Reload (Ctrl+R)
        ▼
   CAIME reads the database through RPFM
 
-Add the map's swatches
-  ├── Regions: one for every campaign_map_regions row
-  │     (or CLI: fill-swatches --layer regions --all)
-  └── Ground types, climates, attritions: the ones you paint with
-        (New button, or CLI: fill-swatches --layer <layer> --key <key>)
+Edit → Swatches from database...
+  ├── Regions tab: add every campaign_map_regions row
+  ├── Ground types, Climates, Attritions tabs: add the ones you paint with
+  └── Click OK
 
 
 STEP 4: Start painting!
@@ -528,7 +521,7 @@ Select a Swatch → Paint on the map canvas
   The `index` values in your mod's `campaign_map_regions` no longer match the order stored in the `map.hex` binary file. The warning names each region with its place in the map; in RPFM, set each region's `index` to that number, then reload the map in CAIME.
 
 - **I added or removed regions — how do I make CAIME reflect the change?**
-  Make region changes in your mod first: add or remove the rows in `regions` and `campaign_map_regions` in RPFM, save the pack, then switch to CAIME and reload the map with **File → Reload** (Ctrl+R) so it reads them. Then make the same change to the map's swatches: add a new region with **New** (or `fill-swatches --layer regions --key <key>`), or remove one with **Remove**. CAIME never writes to the database, and reading it never changes the map's swatches, so the two only match when you change both. The Regions validator reports any difference.
+  Make region changes in your mod first: add or remove the rows in `regions` and `campaign_map_regions` in RPFM, save the pack, then switch to CAIME and reload the map with **File → Reload** (Ctrl+R) so it reads them. Then make the same change to the map's swatches in **Edit → Swatches from database...**: on the Regions tab, add the new region, or remove the old one (marked *not in the database*). CAIME never writes to the database, and reading it never changes the map's swatches, so the two only match when you change both. The Regions validator reports any difference.
 
 - **I see a warning about exceeding 731,520 hexes.**
   This is a performance advisory, not a hard limit. If your map is very large you may notice slower painting and longer processing times. For most custom campaigns, the default 1016 × 720 canvas is more than enough.

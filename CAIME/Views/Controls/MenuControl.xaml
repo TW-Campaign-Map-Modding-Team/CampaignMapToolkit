@@ -71,6 +71,10 @@
                       Click="RenameMap_Click"
                       IsEnabled="{Binding Source={x:Static local:AppStateContext.Instance},
                                           Path=IsRenameMapEnabled}"/>
+            <MenuItem Header="Swatches from database..."
+                      Click="DatabaseSwatches_Click"
+                      IsEnabled="{Binding Source={x:Static local:AppStateContext.Instance},
+                                          Path=IsDatabaseStepEnabled}"/>
         </MenuItem>
 
         <MenuItem Header="Process">

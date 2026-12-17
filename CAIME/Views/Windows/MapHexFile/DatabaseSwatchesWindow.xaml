@@ -1,0 +1,253 @@
+<Window x:Class="CAIME.Windows.DatabaseSwatchesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="Database Swatches"
+        Width="1080"
+        Height="600"
+        MinWidth="800"
+        MinHeight="400"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BackgroundDarkV1Brush}">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+        <Style x:Key="SwatchList" TargetType="ListBox">
+            <Setter Property="Background" Value="{StaticResource BackgroundDarkV3Brush}" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="SelectionMode" Value="Extended" />
+        </Style>
+
+        <Style x:Key="Caption" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0 0 0 5" />
+        </Style>
+
+        <Style x:Key="ArrowButton" TargetType="Button" BasedOn="{StaticResource DarkButton}">
+            <Setter Property="Padding" Value="15 3" />
+            <Setter Property="Margin" Value="0 0 0 5" />
+        </Style>
+
+        <DataTemplate x:Key="LayerTab">
+            <Grid Margin="5 10 5 5">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Left: the database, read only. Entries the map will have after OK are greyed and ticked. -->
+                <TextBlock Grid.Row="0" Grid.Column="0"
+                           Style="{StaticResource Caption}"
+                           Text="In the database (read only)" />
+
+                <DockPanel Grid.Row="1" Grid.Column="0" Margin="0 0 0 5">
+                    <TextBlock DockPanel.Dock="Left"
+                               Text="Filter:"
+                               Foreground="White"
+                               VerticalAlignment="Center"
+                               Margin="0 0 5 0" />
+                    <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}"
+                             Background="{StaticResource BackgroundDarkV3Brush}"
+                             BorderBrush="{StaticResource BackgroundDarkV3Brush}"
+                             ToolTip="Show only the entries whose key contains this text"
+                             Style="{StaticResource DarkTextBox}" />
+                </DockPanel>
+
+                <ListBox x:Name="databaseList"
+                         Grid.Row="2" Grid.Column="0"
+                         Style="{StaticResource SwatchList}"
+                         ItemsSource="{Binding DatabaseEntriesView}">
+                    <ListBox.InputBindings>
+                        <MouseBinding Gesture="LeftDoubleClick"
+                                      Command="{Binding AddCommand}"
+                                      CommandParameter="{Binding SelectedItems, ElementName=databaseList}" />
+                        <KeyBinding Key="Return"
+                                    Command="{Binding AddCommand}"
+                                    CommandParameter="{Binding SelectedItems, ElementName=databaseList}" />
+                    </ListBox.InputBindings>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel x:Name="row" Orientation="Horizontal">
+                                <TextBlock Text="✓" Width="16"
+                                           Visibility="{Binding IsInMap, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="{Binding Key}" />
+                                <TextBlock Text=" (sea)" Foreground="LightSkyBlue"
+                                           Visibility="{Binding IsSea, Converter={StaticResource BoolToVisibility}}" />
+                            </StackPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsInMap}" Value="False">
+                                    <Setter TargetName="row" Property="Margin" Value="16 0 0 0" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsInMap}" Value="True">
+                                    <Setter TargetName="row" Property="Opacity" Value="0.45" />
+                                    <Setter TargetName="row" Property="ToolTip" Value="In the map after OK" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <TextBlock Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="5"
+                           Margin="0 8 0 0"
+                           Foreground="LightGray"
+                           TextWrapping="Wrap"
+                           Text="{Binding Summary}" />
+
+                <StackPanel Grid.Row="2" Grid.Column="1"
+                            Margin="10 0"
+                            VerticalAlignment="Center">
+                    <Button Content="Add →"
+                            ToolTip="Add the selected database entries to the map (or double-click one)"
+                            Style="{StaticResource ArrowButton}"
+                            Command="{Binding AddCommand}"
+                            CommandParameter="{Binding SelectedItems, ElementName=databaseList}" />
+                    <Button Content="Add all shown →"
+                            ToolTip="Add every database entry the list shows, as narrowed by the filter"
+                            Style="{StaticResource ArrowButton}"
+                            Command="{Binding AddAllCommand}" />
+                </StackPanel>
+
+                <!-- Middle: the changes OK will make. -->
+                <TextBlock Grid.Row="0" Grid.Column="2"
+                           Style="{StaticResource Caption}"
+                           Text="Changes on OK" />
+
+                <ListBox x:Name="changesList"
+                         Grid.Row="1" Grid.RowSpan="2" Grid.Column="2"
+                         Style="{StaticResource SwatchList}"
+                         ItemsSource="{Binding Changes}">
+                    <ListBox.InputBindings>
+                        <KeyBinding Key="Delete"
+                                    Command="{Binding DiscardCommand}"
+                                    CommandParameter="{Binding SelectedItems, ElementName=changesList}" />
+                    </ListBox.InputBindings>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="sign" Text="{Binding Sign}" Width="16" FontWeight="Bold" Foreground="LightGreen" />
+                                <TextBlock x:Name="key" Text="{Binding Key}" Foreground="LightGreen" />
+                                <TextBlock Text=" (sea)" Foreground="LightSkyBlue"
+                                           Visibility="{Binding IsSea, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="{Binding Note, StringFormat='  {0}'}" Foreground="Orange" />
+                            </StackPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsAddition}" Value="False">
+                                    <Setter TargetName="sign" Property="Foreground" Value="#FFFF8080" />
+                                    <Setter TargetName="key"  Property="Foreground" Value="#FFFF8080" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <Button Grid.Row="3" Grid.Column="2"
+                        Content="Discard"
+                        HorizontalAlignment="Left"
+                        Padding="15 3"
+                        Margin="0 5 0 0"
+                        ToolTip="Drop the selected changes, leaving the map as it is"
+                        Style="{StaticResource DarkButton}"
+                        Command="{Binding DiscardCommand}"
+                        CommandParameter="{Binding SelectedItems, ElementName=changesList}" />
+
+                <StackPanel Grid.Row="2" Grid.Column="3"
+                            Margin="10 0"
+                            VerticalAlignment="Center">
+                    <Button Content="← Remove"
+                            ToolTip="Remove the selected swatches from the map. Hexes painted with them are left with none."
+                            Style="{StaticResource ArrowButton}"
+                            Command="{Binding RemoveCommand}"
+                            CommandParameter="{Binding SelectedItems, ElementName=mapList}" />
+                </StackPanel>
+
+                <!-- Right: the map's swatches as they are now. Ones OK will remove are dimmed. -->
+                <TextBlock Grid.Row="0" Grid.Column="4"
+                           Style="{StaticResource Caption}"
+                           Text="In the map now" />
+
+                <ListBox x:Name="mapList"
+                         Grid.Row="1" Grid.RowSpan="2" Grid.Column="4"
+                         Style="{StaticResource SwatchList}"
+                         ItemsSource="{Binding MapSwatches}">
+                    <ListBox.InputBindings>
+                        <KeyBinding Key="Delete"
+                                    Command="{Binding RemoveCommand}"
+                                    CommandParameter="{Binding SelectedItems, ElementName=mapList}" />
+                    </ListBox.InputBindings>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel x:Name="row" Orientation="Horizontal">
+                                <TextBlock Text="{Binding Key}" />
+                                <TextBlock Text=" (sea)" Foreground="LightSkyBlue"
+                                           Visibility="{Binding IsSea, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock x:Name="note" Text="{Binding Note, StringFormat='  {0}'}" Foreground="#FFB0B0B0" />
+                            </StackPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsInDatabase}" Value="False">
+                                    <Setter TargetName="note" Property="Foreground" Value="Orange" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsPendingRemoval}" Value="True">
+                                    <Setter TargetName="row" Property="Opacity" Value="0.45" />
+                                    <Setter TargetName="row" Property="ToolTip" Value="Removed on OK" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0"
+                   Margin="0 0 0 10"
+                   Foreground="White"
+                   TextWrapping="Wrap"
+                   Text="Add swatches to the map from the game's database, or remove the map's own. The database is only read: nothing here changes it. The map changes when you click OK." />
+
+        <TabControl Grid.Row="1"
+                    Background="{StaticResource BackgroundDarkV2Brush}"
+                    BorderThickness="0"
+                    ItemsSource="{Binding Tabs}"
+                    SelectedIndex="0"
+                    ItemContainerStyle="{StaticResource DarkTabItem}"
+                    DisplayMemberPath="Header"
+                    ContentTemplate="{StaticResource LayerTab}" />
+
+        <StackPanel Grid.Row="2"
+                    Margin="0 10 0 0"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right">
+            <Button Content="OK"
+                    Padding="15 3"
+                    Style="{StaticResource DarkButton}"
+                    Click="OkButton_Click" />
+            <Button Content="Cancel"
+                    IsCancel="True"
+                    Padding="15 3"
+                    Margin="5 0 0 0"
+                    Style="{StaticResource DarkButton}" />
+        </StackPanel>
+    </Grid>
+</Window>

@@ -132,6 +132,7 @@ The **Menu Bar** is the horizontal row of menus just below the title bar. Click 
 | **Redo** | Ctrl+Y | Re-applies an action you just undid |
 | **Resize** | Ctrl+Shift+R | Opens the *Map Resize* window to change the map dimensions |
 | **Rename map** | Ctrl+Shift+N | Opens a dialog to rename your campaign map |
+| **Swatches from database...** | — | Opens the *Database Swatches* window, to add swatches to the map from the database (see [Adding Swatches from the Database](user-guide-painting-with-swatches.md#adding-swatches-from-the-database)). Available once the database has been read. |
 
 ---
 
