@@ -103,7 +103,7 @@ After accepting the EULA, the main editor window opens. Here is what you will se
 
 Before creating or opening a map, CAIME needs two things:
 
-- **RPFM**, version 5.3 or later. CAIME reads the game's database (region names, terrain types, road types, etc.) through RPFM, from the game's own packs and, optionally, your mod. That data fills your Swatches. RPFM finds the game's packs through the game folder set in RPFM's own settings, so set that in RPFM first.
+- **RPFM**, version 5.3 or later. CAIME reads the game's database (region names, terrain types, road types, etc.) through RPFM, from the game's own packs and, optionally, your mod. Processing and validation check the map against it, and your swatches take their names from it. RPFM finds the game's packs through the game folder set in RPFM's own settings, so set that in RPFM first.
 - **An output folder**, where CAIME writes the files it processes. It can be your mod's own folder.
 
 1. Go to **Settings** in the menu bar and click **Preferences** (or press **Ctrl+P**).  
@@ -172,7 +172,7 @@ When you open a map, CAIME shows it straight away and reads its database in the 
 
 CAIME will create your project files and open the map, ready to paint.
 
-> **Important for new maps:** A new map's regions, roads and other data come from the database: the game's own packs, plus your mod. If your map isn't in the game, add its rows to your mod's tables in RPFM, set the mod for the project under **Settings > RPFM Workflow**, and reload the map. Until then your Swatches will be empty. See the [Creating a New Campaign Map](user-guide-creating-a-new-map.md) guide for the full database setup.
+> **Important for new maps:** A new map starts with no swatches, and reading the database doesn't add any. Its regions must match its rows in the database (the game's own packs, plus your mod); ground types, climates and attritions only need to be the ones you paint with. If your map isn't in the game, add its rows to your mod's tables in RPFM, set the mod for the project under **Settings > RPFM Workflow**, and reload the map, then add your swatches. See the [Creating a New Campaign Map](user-guide-creating-a-new-map.md#adding-your-swatches) guide for the full setup.
 
 ---
 

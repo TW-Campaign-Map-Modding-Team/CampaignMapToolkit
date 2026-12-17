@@ -29,12 +29,13 @@ namespace CAIME
         }
 
         public override string Name    => "fill-swatches";
-        public override string Summary => "Create a swatch for every database entry the map is missing.";
+        public override string Summary => "Add swatches to the map from the database, by key.";
         public override bool ModifiesMap => true;
 
         public override string[] Usage => new[]
         {
-            "--map <path> (--all | --layer <layer> [--layer <layer> ...]) [--key <key> ...] [--dry-run]",
+            "--map <path> --layer <layer> [--layer <layer> ...] --key <key> [--key <key> ...] [--dry-run]",
+            "--map <path> --all [--layer <layer> ...] [--dry-run]",
         };
 
         protected override void DeclareOptions(CliOptions options)
@@ -44,9 +45,25 @@ namespace CAIME
 
         protected override bool ValidateArguments(CliArguments args)
         {
-            if (args.Has(AllOption) == args.Has(LayerOption))
+            var hasAll  = args.Has(AllOption);
+            var hasKeys = args.Has(KeyOption);
+
+            if (hasAll && hasKeys)
             {
-                CliConsole.Error($"Pass either '{AllOption}' or one or more '{LayerOption} <layer>'.");
+                CliConsole.Error($"Pass either '{KeyOption} <key>' or '{AllOption}', not both.");
+                return false;
+            }
+
+            if (hasAll == false && hasKeys == false)
+            {
+                CliConsole.Error($"Name the swatches to add with '{KeyOption} <key>', or pass '{AllOption}' " +
+                                 "to add every database entry the map does not have yet.");
+                return false;
+            }
+
+            if (hasKeys && args.Has(LayerOption) == false)
+            {
+                CliConsole.Error($"'{KeyOption}' needs the layer the keys belong to: '{LayerOption} <layer>'.");
                 return false;
             }
 
@@ -121,8 +138,9 @@ namespace CAIME
         {
             layers = new List<LayerType>();
 
-            if (args.Has(AllOption))
+            if (args.Has(LayerOption) == false)
             {
+                // Only reachable with --all: every layer of this map that can be filled.
                 layers.AddRange(FillableLayers.Where(session.Layers.Contains));
                 return true;
             }
@@ -200,21 +218,24 @@ namespace CAIME
         protected override void DescribeOptions(StringBuilder help)
         {
             DescribeMapOptions(help, ModifiesMap);
-            Option(help, "--layer, -l <layer>", "Layer to fill. Repeatable. One of:\n" + CliNames.LayerList(FillableLayers) + ".");
-            Option(help, "--all", "Fill every one of those layers this map has.");
-            Option(help, "--key, -k <key>", "Only create the swatch for this database key.\nRepeatable. Default: every missing key.");
-            Option(help, "--dry-run", "List what would be created without changing the map.");
+            Option(help, "--layer, -l <layer>", "Layer the swatches are for. Repeatable. One of:\n" + CliNames.LayerList(FillableLayers) + ".\nRequired with --key.");
+            Option(help, "--key, -k <key>", "Database key of a swatch to add. Repeatable.");
+            Option(help, "--all", "Instead of --key: add every database entry the map\ndoes not have yet, for the --layer layers or, without\n--layer, for every one of those layers this map has.");
+            Option(help, "--dry-run", "List what would be added without changing the map.");
             help.AppendLine();
-            help.AppendLine("  Regions are read for this campaign map only; ground types, climates and");
-            help.AppendLine("  attritions are game-wide. Needs the game's database, read through RPFM.");
-            help.AppendLine("  Swatches the map already has are left alone.");
+            help.AppendLine("  The database lists what a map may use, not what it must have: add the swatches");
+            help.AppendLine("  the map paints with. --all is a quick start that adds everything the database");
+            help.AppendLine("  offers. Regions are read for this campaign map only, from");
+            help.AppendLine("  campaign_map_regions; ground types, climates and attritions are game-wide.");
+            help.AppendLine("  Needs the game's database, read through RPFM. Swatches the map already has");
+            help.AppendLine("  are left alone.");
         }
 
         protected override void DescribeExamples(StringBuilder help)
         {
-            help.AppendLine("-m map.hex --all --dry-run");
-            help.AppendLine("-m map.hex --layer regions");
             help.AppendLine("-m map.hex --layer ground-types --key forest --key sea_ocean");
+            help.AppendLine("-m map.hex --layer regions --all");
+            help.AppendLine("-m map.hex --all --dry-run");
         }
     }
 }
