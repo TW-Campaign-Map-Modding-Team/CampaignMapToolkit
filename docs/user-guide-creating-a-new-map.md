@@ -300,9 +300,10 @@ The Swatches panel shows the swatches stored **in the map file**, not the databa
 
 **A map does not need everything in the database.** Ground types, climates and attritions are game-wide, so the database lists every one the game has. Give the map only the ones it paints with. The validators report any hex left without one.
 
-**Regions are the exception.** The map's regions must match your map's `campaign_map_regions` rows exactly, one swatch for every row and no others; the Regions validator reports an error for any difference. Areas of interest (Warhammer III and Three Kingdoms) are also listed per map, in `campaign_map_areas_of_interest`. To add every region at once, close the map in CAIME and run:
+**Regions are the exception.** The map's regions must match your map's `campaign_map_regions` rows exactly, one swatch for every row and no others; the Regions validator reports an error for any difference. Areas of interest (Warhammer III and Three Kingdoms) are also listed per map, in `campaign_map_areas_of_interest`. No pack's table says which regions are sea, so tell CAIME: to add every region at once, close the map in CAIME and add the sea regions by name with `--sea`, then the rest, which are added as land:
 
 ```
+CAIME.exe fill-swatches -m "{Projects folder}\YourMapName\map.hex" --layer regions --key my_sea_north --key my_sea_south --sea
 CAIME.exe fill-swatches -m "{Projects folder}\YourMapName\map.hex" --layer regions --all
 ```
 
