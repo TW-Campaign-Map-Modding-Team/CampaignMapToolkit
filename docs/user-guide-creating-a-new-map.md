@@ -300,7 +300,7 @@ The Swatches panel shows the swatches stored **in the map file**, not the databa
 
 **A map does not need everything in the database.** Ground types, climates and attritions are game-wide, so the database lists every one the game has. Give the map only the ones it paints with. The validators report any hex left without one.
 
-**Regions are the exception.** The map's regions must match your map's `campaign_map_regions` rows exactly, one swatch for every row and no others; the Regions validator reports an error for any difference. Areas of interest (Warhammer III and Three Kingdoms) are also listed per map, in `campaign_map_areas_of_interest`. To add every region at once, open the **Regions** tab of **Edit → Swatches from database...** and click **Add all shown →**; the line under the lists says when the map and the database match.
+**Regions are the exception.** The map's regions must match your map's `campaign_map_regions` rows exactly, one swatch for every row and no others; the Regions validator reports an error for any difference. Areas of interest (Warhammer III and Three Kingdoms) are also listed per map, in `campaign_map_areas_of_interest`. To add every region at once, open the **Regions** tab of **Edit → Swatches from database...** and click **Add all associated →**. No pack's table says which regions are sea, so new regions are added as land: tick **sea** on each sea region in the **Changes on OK** column before clicking OK. The line under the lists says when the map and `campaign_map_regions` match.
 
 ---
 

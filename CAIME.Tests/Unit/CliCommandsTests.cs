@@ -151,6 +151,7 @@ namespace CAIME.Tests.Unit
             Assert.AreEqual(1, Dispatch("fill-swatches", "-m", _mapPath, "--layer", "regions"), "fill-swatches --layer without --key or --all");
             Assert.AreEqual(1, Dispatch("fill-swatches", "-m", _mapPath, "--key", "forest"), "fill-swatches --key without --layer");
             Assert.AreEqual(1, Dispatch("fill-swatches", "-m", _mapPath, "--layer", "ground-types", "--key", "forest", "--all"), "fill-swatches with --key and --all");
+            Assert.AreEqual(1, Dispatch("fill-swatches", "-m", _mapPath, "--layer", "regions", "--all", "--sea"), "fill-swatches --sea without --key");
             Assert.AreEqual(1, Dispatch("query", "-m", _mapPath, "--layer", "regions"), "query --layer without --swatches");
             Assert.AreEqual(1, Dispatch("batch", "-m", _mapPath, "--file", Path.Combine(_dir, "absent.txt")), "batch with a missing file");
             Assert.AreEqual(1, Dispatch("paint", "-m", _mapPath, "--layer", "roads", "--hex", "1,1", "--output", Path.Combine(_dir, "out.txt")), "paint --output that is not a .hex");
