@@ -10,7 +10,7 @@ namespace CAIME
     public class DatabaseViewModel : BaseViewModel
     {
         private string _campaignMapName;
-        private IReadOnlyDictionary<string, Rpfm.RpfmTable> _preparedTables;
+        private IReadOnlyDictionary<string, DatabaseTable> _preparedTables;
 
         public DataSet DataSet { get; private set; }
 
@@ -51,8 +51,8 @@ namespace CAIME
             CachedRegionsToProvinces    = new List<DBRegionToProvince>();
         }
 
-        /// <param name="preparedTables">The tables read through RPFM, with their schemas, keyed by table name.</param>
-        public void Initialise(GameTemplate game, MapHexFile mapHexFile, IReadOnlyDictionary<string, Rpfm.RpfmTable> preparedTables)
+        /// <param name="preparedTables">The tables read through RPFM or from the Assembly Kit, with their schemas, keyed by table name.</param>
+        public void Initialise(GameTemplate game, MapHexFile mapHexFile, IReadOnlyDictionary<string, DatabaseTable> preparedTables)
         {
             ShutDown();
 
@@ -96,7 +96,7 @@ namespace CAIME
 
             if (_preparedTables.TryGetValue(tableName, out var prepared) == false)
             {
-                throw new InvalidOperationException($"The {tableName} table was not read through RPFM.");
+                throw new InvalidOperationException($"The {tableName} table was not read.");
             }
 
             var schema      = prepared.Schema;
@@ -138,7 +138,8 @@ namespace CAIME
 
                     if (schema.GetField(j).Type == XmlSchemaFieldType.YesNo)
                     {
-                        fieldValue = fieldValue == "1" ? "true" : "false";
+                        // A missing field's default reads "True" or "False" here.
+                        fieldValue = XmlSchema.IsYes(fieldValue) ? "true" : "false";
                     }
                     else
                     if (schema.GetField(j).Type == XmlSchemaFieldType.Double)
@@ -171,7 +172,7 @@ namespace CAIME
         {
             var tables = new Dictionary<string, DataTable>();
 
-            // The same set the RPFM workflow reads.
+            // The same set the RPFM workflow and the Assembly Kit reader read.
             foreach (var tableName in Rpfm.DatabaseTableProvider.GetRequiredTables(game))
             {
                 tables[tableName] = LoadTable(tableName);

@@ -437,7 +437,7 @@
                        FontStyle="Italic"
                        Foreground="Gray"
                        TextWrapping="Wrap"
-                       Text="When enabled, Process &gt; Map Data and Process &gt; Dynamic Resources run the Assembly Kit's own builder instead of CAIME's, with the database read through RPFM. Needs the Assembly Kit path for the project's game." />
+                       Text="When enabled, the database is read from the Assembly Kit's raw_data\db instead of through RPFM, so the project's mod is not read, and Process &gt; Map Data and Process &gt; Dynamic Resources run the Assembly Kit's own builder instead of CAIME's. Needs the Assembly Kit path for the project's game." />
         </Grid>
 
         <Separator Grid.Row="8"

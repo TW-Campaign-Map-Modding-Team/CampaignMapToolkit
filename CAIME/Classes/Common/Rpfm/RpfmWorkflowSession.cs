@@ -54,7 +54,7 @@ namespace CAIME.Rpfm
         /// <see cref="OperationCanceledException"/> once <paramref name="stop"/> is cancelled: the
         /// read then ends at its next request to RPFM, closing its session.
         /// </summary>
-        public IReadOnlyDictionary<string, RpfmTable> Prepare(CancellationToken stop = default)
+        public IReadOnlyDictionary<string, DatabaseTable> Prepare(CancellationToken stop = default)
         {
             ValidatePreconditions();
 
@@ -196,11 +196,11 @@ namespace CAIME.Rpfm
 
         // Merges each table's fragments into one document under RPFM's schema for it,
         // keeping only the rows rowFilters selects for the tables it covers.
-        private Dictionary<string, RpfmTable> MergeTables(
+        private Dictionary<string, DatabaseTable> MergeTables(
             RpfmService rpfm, IReadOnlyList<string> tables, Dictionary<string, List<TableFragment>> fragmentsByTable,
             IReadOnlyDictionary<string, RowFilter> rowFilters)
         {
-            var merged = new Dictionary<string, RpfmTable>(StringComparer.OrdinalIgnoreCase);
+            var merged = new Dictionary<string, DatabaseTable>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var table in tables)
             {
@@ -213,7 +213,7 @@ namespace CAIME.Rpfm
                 // The fragment's own file name decides merge order when two sources define the same
                 // primary key - the same rule the game uses to combine table fragments across packs.
                 rowFilters.TryGetValue(table, out var rowFilter);
-                merged[table] = new RpfmTable(schema, DatabaseTableConverter.MergeFragments(
+                merged[table] = new DatabaseTable(schema, DatabaseTableConverter.MergeFragments(
                     fragmentsByTable[table], table, booleanColumns, colourColumns, primaryKeyColumns, schema.Fields, _regionIsSeaByKey, rowFilter));
             }
 
@@ -246,19 +246,6 @@ namespace CAIME.Rpfm
             }
 
             return result;
-        }
-    }
-
-    /// <summary>A database table read through RPFM: its schema, and its records as data XML.</summary>
-    public sealed class RpfmTable
-    {
-        public XmlSchema Schema { get; }
-        public XDocument Rows   { get; }
-
-        public RpfmTable(XmlSchema schema, XDocument rows)
-        {
-            Schema  = schema;
-            Rows    = rows;
         }
     }
 }

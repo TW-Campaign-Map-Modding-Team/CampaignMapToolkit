@@ -64,7 +64,7 @@ namespace CAIME
         public ViewportViewModel                ViewportViewModel;
 
         private float                           cachedHexSpacing;
-        private string                          cachedRpfmPath;
+        private string                          cachedDatabaseLocation;
 
         public UndoRedoManager                  UndoRedoManager { get; private set; }
         public ProjectManager                   ProjectManager  { get; private set; }
@@ -101,7 +101,7 @@ namespace CAIME
             BrushSize                                                       = 1;
             _preferencesViewModel                                           = preferencesViewModel;
             cachedHexSpacing                                                = preferencesViewModel.HexSpacing;
-            cachedRpfmPath                                                  = preferencesViewModel.RpfmPath;
+            cachedDatabaseLocation                                          = preferencesViewModel.GetDatabaseLocation();
 
             UndoRedoManager                                                 = new UndoRedoManager();
             ProjectManager                                                  = new ProjectManager();
@@ -845,9 +845,10 @@ namespace CAIME
                 ResetGrid();
             }
 
-            if (!string.Equals(_preferencesViewModel.RpfmPath, cachedRpfmPath, StringComparison.OrdinalIgnoreCase))
+            var databaseLocation = _preferencesViewModel.GetDatabaseLocation();
+            if (!string.Equals(databaseLocation, cachedDatabaseLocation, StringComparison.OrdinalIgnoreCase))
             {
-                cachedRpfmPath = _preferencesViewModel.RpfmPath;
+                cachedDatabaseLocation = databaseLocation;
                 ProjectManager.ReloadDatabase();
             }
         }

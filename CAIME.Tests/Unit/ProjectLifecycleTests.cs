@@ -17,8 +17,8 @@ namespace CAIME.Tests.Unit
     ///
     /// <para>
     /// <see cref="PreferencesViewModel"/> is a process-wide singleton backed by the user's real
-    /// preferences.json, and opening a project reads it. These tests blank the RPFM path so no
-    /// database is read, and restore every value they touched
+    /// preferences.json, and opening a project reads it. These tests blank the RPFM path and turn
+    /// Assembly Kit Integration off so no database is read, and restore every value they touched
     /// afterwards. They keep the remembered game in step so the open path never *changes* a setting;
     /// constructing the singleton at all still rewrites the file with identical content, because
     /// <c>Load()</c> ends in a <c>Save()</c>.
@@ -31,6 +31,8 @@ namespace CAIME.Tests.Unit
 
         private string _dir;
         private string _savedRpfmPath;
+        private bool _savedAssemblyKitIntegration;
+        private string _savedAssemblyKitPath;
         private int _savedGameIndex;
 
         [TestInitialize]
@@ -40,10 +42,13 @@ namespace CAIME.Tests.Unit
             _dir = MapHexHarness.CreateTempDir("caime_project");
 
             var prefs = PreferencesViewModel.Instance;
-            _savedRpfmPath  = prefs.RpfmPath;
-            _savedGameIndex = prefs.SelectedGameIndex;
+            _savedRpfmPath                  = prefs.RpfmPath;
+            _savedAssemblyKitIntegration    = prefs.IsAssemblyKitIntegrationEnabled;
+            _savedAssemblyKitPath           = prefs.GetAssKitPath(GAME);
+            _savedGameIndex                 = prefs.SelectedGameIndex;
 
             prefs.RpfmPath = null;
+            prefs.IsAssemblyKitIntegrationEnabled = false;
 
             // ProjectManager.Open persists the preferences when the remembered game changes. Matching
             // it up front keeps this suite from writing to the user's real preferences file.
@@ -55,6 +60,8 @@ namespace CAIME.Tests.Unit
         {
             var prefs = PreferencesViewModel.Instance;
             prefs.RpfmPath = _savedRpfmPath;
+            prefs.IsAssemblyKitIntegrationEnabled = _savedAssemblyKitIntegration;
+            prefs.SetAssKitPath(GAME, _savedAssemblyKitPath);
             prefs.SelectedGameIndex = _savedGameIndex;
 
             MapHexHarness.DeleteTempDir(_dir);
@@ -94,14 +101,14 @@ namespace CAIME.Tests.Unit
             Assert.IsFalse(new Project().Open(path), "A map at an unsupported version must not open.");
         }
 
-        // The database is read through RPFM after the map opens, so the map must be editable without it.
+        // The database is read after the map opens, so the map must be editable without it.
         [TestMethod]
         public void Open_OpensTheMapWithoutItsDatabase()
         {
             var project = OpenNewProject();
 
             Assert.IsFalse(project.IsDatabaseLoaded, "Open must not load the database itself.");
-            Assert.IsNull(project.RpfmTables, "No tables have been read yet.");
+            Assert.IsNull(project.DatabaseTables, "No tables have been read yet.");
             Assert.IsNotNull(project.MapHexEditor, "The map must be editable without its database.");
         }
 
@@ -112,10 +119,10 @@ namespace CAIME.Tests.Unit
         {
             var project = OpenNewProject();
 
-            Assert.IsFalse(project.LoadDatabase(new Dictionary<string, Rpfm.RpfmTable>()),
+            Assert.IsFalse(project.LoadDatabase(new Dictionary<string, DatabaseTable>()),
                 "Tables missing every required table must not load.");
             Assert.IsFalse(project.IsDatabaseLoaded, "A failed load must leave no database.");
-            Assert.IsNull(project.RpfmTables, "A failed load must not keep the tables.");
+            Assert.IsNull(project.DatabaseTables, "A failed load must not keep the tables.");
         }
 
         // Without an RPFM path there is nothing to read: the CLI must not wait on it, and must learn
@@ -134,6 +141,43 @@ namespace CAIME.Tests.Unit
             Assert.IsFalse(manager.WaitForDatabase(), "With nothing read, no database is loaded.");
             Assert.IsFalse(project.IsDatabaseLoaded, "No database can have been loaded.");
             Assert.IsFalse(loaded, "OnDatabaseLoaded must not be raised.");
+        }
+
+        // With Assembly Kit Integration on, the database comes from the Assembly Kit alone: an RPFM
+        // path that leads nowhere must not matter.
+        [TestMethod]
+        public void ManagerOpen_WithAssemblyKitIntegration_ReadsTheDatabaseFromTheAssemblyKit()
+        {
+            var assemblyKitPath = Path.Combine(_dir, "assembly_kit");
+            FakeAssemblyKit.WriteWarhammer3Database(assemblyKitPath, "test_campaign");
+
+            var prefs = PreferencesViewModel.Instance;
+            prefs.IsAssemblyKitIntegrationEnabled = true;
+            prefs.SetAssKitPath(GAME, assemblyKitPath);
+            prefs.RpfmPath = Path.Combine(_dir, "no_rpfm_here");
+
+            var manager = new ProjectManager();
+            var project = manager.Open(CreateMap());
+
+            Assert.IsNotNull(project, "Precondition: the map should open.");
+            Assert.IsTrue(manager.WaitForDatabase(), "The Assembly Kit's tables should be read and loaded.");
+            Assert.AreEqual(1, project.Database.CachedRegions.Count);
+            Assert.AreEqual("test_region", project.Database.CachedRegions[0].Key);
+        }
+
+        [TestMethod]
+        public void ManagerOpen_WithAssemblyKitIntegrationButNoAssemblyKitPath_ReadsNoDatabase()
+        {
+            var prefs = PreferencesViewModel.Instance;
+            prefs.IsAssemblyKitIntegrationEnabled = true;
+            prefs.SetAssKitPath(GAME, null);
+
+            var manager = new ProjectManager();
+            var project = manager.Open(CreateMap());
+
+            Assert.IsNotNull(project, "Precondition: the map should open.");
+            Assert.IsFalse(manager.WaitForDatabase(), "With no Assembly Kit path, nothing is read.");
+            Assert.IsFalse(project.IsDatabaseLoaded, "No database can have been loaded.");
         }
 
         [TestMethod]
@@ -448,10 +492,10 @@ namespace CAIME.Tests.Unit
         // Every table the game needs, with no rows: enough for the project to count as having its database.
         private static void LoadEmptyDatabase(Project project)
         {
-            var tables = new Dictionary<string, Rpfm.RpfmTable>();
+            var tables = new Dictionary<string, DatabaseTable>();
             foreach (var table in Rpfm.DatabaseTableProvider.GetRequiredTables(project.Game))
             {
-                tables[table] = new Rpfm.RpfmTable(new XmlSchema(new List<XmlSchemaField>()), new XDocument(new XElement("dataroot")));
+                tables[table] = new DatabaseTable(new XmlSchema(new List<XmlSchemaField>()), new XDocument(new XElement("dataroot")));
             }
 
             Assert.IsTrue(project.LoadDatabase(tables), "Precondition: the empty tables should load.");

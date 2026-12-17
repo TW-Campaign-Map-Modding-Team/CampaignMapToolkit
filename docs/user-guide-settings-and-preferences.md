@@ -91,7 +91,7 @@ Each row sits where its key first appears when the fragments are taken in name o
 
 **Requirements:**
 
-- **RPFM installation, version 5.3 or later.** Set the **RPFM path** to the folder containing `rpfm_server.exe`. CAIME won't let you **Save** preferences without it, and validates the folder (by connecting to its RPFM server) before saving. CAIME talks to RPFM through that server: if RPFM is already running it uses the same server in a session of its own, without touching the packs you have open there; otherwise it starts the server in the background, and the server exits by itself once CAIME is done with it.
+- **RPFM installation, version 5.3 or later.** Set the **RPFM path** to the folder containing `rpfm_server.exe`. CAIME won't let you **Save** preferences without it, unless **Assembly Kit Integration** is on, and validates the folder (by connecting to its RPFM server) before saving. CAIME talks to RPFM through that server: if RPFM is already running it uses the same server in a session of its own, without touching the packs you have open there; otherwise it starts the server in the background, and the server exits by itself once CAIME is done with it.
 - **The game's folder set in RPFM.** RPFM finds the game's packs, and your mod, through the game folder in RPFM's own settings — the same one RPFM itself needs to work with the game. If it isn't set, CAIME tells you so once the project is open.
 - **Without an RPFM path**, a project opens with no database: it can be edited and saved, but not processed or validated against the database. CAIME uses RPFM's schema for every table; the one field it needs that no pack carries, `regions.is_sea`, comes from your map's own land and sea regions.
 
@@ -240,7 +240,7 @@ You can leave these alone: CAIME needs no Assembly Kit. They are covered in full
 |--------|-------------|
 | **Base game** | Picks which game's **Assembly kit path** the field below it shows and edits. It has no other effect; CAIME takes each map's game from the map itself. |
 | **Assembly kit path** | The game's `assembly_kit` folder. With no **Output folder** set, processed files go to its `working_data\campaign_maps\{your map name}\`. **Assembly Kit Integration** needs it too. |
-| **Assembly Kit Integration** | **Disabled** by default. When **Enabled**, **Process → Map Data** and **Process → Dynamic Resources** run the Assembly Kit's own builder instead of CAIME's writers. |
+| **Assembly Kit Integration** | **Disabled** by default. When **Enabled**, the database is read from the Assembly Kit's `raw_data\db` instead of through RPFM (so the project's mod is not read), and **Process → Map Data** and **Process → Dynamic Resources** run the Assembly Kit's own builder instead of CAIME's writers. Preferences then need an **Assembly kit path** to **Save**, and no RPFM path. |
 
 ---
 

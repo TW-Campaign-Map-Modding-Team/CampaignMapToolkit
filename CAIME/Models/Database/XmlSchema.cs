@@ -37,7 +37,8 @@ namespace CAIME
 
         /// <summary>
         /// A field whose default is <paramref name="defaultValue"/> as a record holds it (a yes/no
-        /// field's as "1" or "0"), or its type's default when that is null or unreadable.
+        /// field's as "1" or "0", or as "true" or "false" in an Assembly Kit schema), or its type's
+        /// default when that is null or unreadable.
         /// </summary>
         public static XmlSchemaField CreateField(string name, FieldType type, bool isPrimaryKey, string defaultValue)
         {
@@ -79,12 +80,18 @@ namespace CAIME
             return null;
         }
 
+        /// <summary>Whether a yes/no value reads as yes: "1", or "true" in any case.</summary>
+        public static bool IsYes(string value)
+        {
+            return value == "1" || string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+        }
+
         private static object GetDefaultValue(string value, FieldType type)
         {
             switch (type)
             {
                 case FieldType.YesNo:
-                    return value == "1";
+                    return IsYes(value);
                 case FieldType.Text:
                     return value ?? string.Empty;
                 case FieldType.Integer:
