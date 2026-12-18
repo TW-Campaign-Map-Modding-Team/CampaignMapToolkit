@@ -163,10 +163,10 @@ namespace CAIME.Tests.Unit
             mask.SetMasked(2, 1, map.MapWidth, map.MapHeight, true);
             map.SetCampaignMasks(new[] { mask });
 
-            Assert.IsTrue(map.ResizeMapHex(10, 6, 1, 1, 0, 0));
+            map.ResizeMapHex(new MapPadding(2, 0, 0, 0));
 
             var resized = map.CampaignMasks.Single();
-            Assert.IsTrue(resized.IsMasked(3, 1, 10), "Padding one column on the left moves the hex one column right.");
+            Assert.IsTrue(resized.IsMasked(4, 1, 10), "Padding two columns on the left moves the hex two columns right.");
             Assert.IsFalse(resized.IsMasked(2, 1, 10));
             Assert.AreEqual(CampaignMask.BitmapSize(10, 6), resized.Bitmap.Length);
         }

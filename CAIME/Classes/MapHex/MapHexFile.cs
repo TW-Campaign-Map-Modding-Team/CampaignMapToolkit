@@ -420,67 +420,56 @@ namespace CAIME
             return true;
         }
 
-        public bool ResizeMapHex(uint newWidth, uint newHeight, int newPadRight, int newPadLeft, int newPadTop, int newPadBottom)
+        /// <summary>
+        /// Adds or takes away hexes on each side of the map. New hexes copy the nearest hex of the
+        /// old map. Throws when <see cref="MapPadding.Problem"/> names a problem.
+        /// </summary>
+        public void ResizeMapHex(MapPadding padding)
         {
-            var resizedHexData = CreateEmptyHexData(newWidth, newHeight);
-            var sourceHexes    = new int[newWidth * newHeight];
+            var problem = padding.Problem(MapWidth, MapHeight);
+            if (problem != null)
+            {
+                throw new ArgumentException(problem, nameof(padding));
+            }
+
+            uint newWidth       = (uint)padding.NewWidth(MapWidth);
+            uint newHeight      = (uint)padding.NewHeight(MapHeight);
+            var resizedHexData  = CreateEmptyHexData(newWidth, newHeight);
+            var sourceHexes     = new int[newWidth * newHeight];
 
             for (int row = 0; row < newHeight; row++)
             {
+                int sourceRow = ClampIndex(row - padding.Bottom, MapHeight);
+
                 for (int col = 0; col < newWidth; col++)
                 {
-                    // Calculate the corresponding original array coordinates
-                    int originalCol = col - newPadLeft;
-                    int originalRow = row - newPadBottom;
+                    int sourceCol   = ClampIndex(col - padding.Left, MapWidth);
+                    int source      = (int)(sourceRow * MapWidth + sourceCol);
+                    int target      = (int)(row * newWidth + col);
 
-                    if (originalCol < 0 || originalCol >= this.MapWidth || originalRow < 0 || originalRow >= this.MapHeight)
-                    {
-                        // If outside the original array, use the closest existing hex
-                        if (originalCol < 0)
-                        {
-                            originalCol = 0;
-                        }
-                        else
-                        if (originalCol >= this.MapWidth)
-                        {
-                            originalCol = (int)this.MapWidth - 1;
-                        }
+                    // The same edge hex fills every padded cell beside it, so each cell gets its own copy.
+                    var hex         = HexData[source].Clone();
+                    hex.Q           = col;
+                    hex.R           = row;
+                    hex.Index       = target;
 
-                        if (originalRow < 0)
-                        {
-                            originalRow = 0;
-                        }
-                        else
-                        if (originalRow >= this.MapHeight)
-                        {
-                            originalRow = (int)this.MapHeight - 1;
-                        }
-                    }
-
-                    // Copy the value from the original array. Clone the hex: when padding clamps
-                    // to an edge hex, the same source hex is used for several target cells, and
-                    // sharing one mutable instance between them would alias/corrupt the grid.
-                    var hex = this.HexData[originalRow * this.MapWidth + originalCol].Clone();
-                    hex.Q = col;
-                    hex.R = row;
-                    hex.Index = (int)(row * newWidth + col);
-                    resizedHexData[row * newWidth + col] = hex;
-                    sourceHexes[row * newWidth + col] = (int)(originalRow * this.MapWidth + originalCol);
+                    resizedHexData[target]  = hex;
+                    sourceHexes[target]     = source;
                 }
             }
 
-            foreach (var mask in this.CampaignMasks)
+            foreach (var mask in CampaignMasks)
             {
-                mask.Resample(sourceHexes, this.MapWidth, newWidth, newHeight);
+                mask.Resample(sourceHexes, MapWidth, newWidth, newHeight);
             }
 
-            this.MapWidth = newWidth;
-            this.MapHeight = newHeight;
-            this.Capacity = newWidth * newHeight;
-            this.HexData = resizedHexData;
-
-            return true;
+            MapWidth    = newWidth;
+            MapHeight   = newHeight;
+            Capacity    = newWidth * newHeight;
+            HexData     = resizedHexData;
         }
+
+        private static int ClampIndex(int value, uint count) => Math.Max(0, Math.Min(value, (int)count - 1));
 
         #region Hex data update
 

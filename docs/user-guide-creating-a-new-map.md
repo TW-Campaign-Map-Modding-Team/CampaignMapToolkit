@@ -6,7 +6,7 @@
 
 Creating a brand-new campaign map in CAIME is a two-part process, similar to starting a new painting project.  
 **Part 1 — In RPFM, in your mod's pack:** You add your new map's rows to the database tables, so that CAIME (and eventually the game itself) knows which regions, roads, and other game data belong to it.  
-**Part 2 — Inside CAIME:** You create an empty canvas — the **map file** — and give it a name, a target game, and a size, and tell CAIME which mod holds its rows. CAIME reads the database through RPFM each time the map opens, from the game's own packs with your mod layered over them, and fills your Swatches panel from it.
+**Part 2 — Inside CAIME:** You create an empty canvas — the **map file** — and give it a name, a target game, and a size, and tell CAIME which mod holds its rows. CAIME reads the database through RPFM each time the map opens, from the game's own packs with your mod layered over them. You then add the map's swatches (its regions, ground types, climates and so on), with their names taken from the database.
 
 > **Using Dave?** CAIME reads the Assembly Kit's database only with **Assembly Kit Integration** on; otherwise rows made in Dave only reach CAIME once they are in your mod's pack. See [Annex: The Assembly Kit](user-guide-assembly-kit.md#5-dave-and-the-assembly-kits-database).
 
@@ -281,7 +281,7 @@ The map file (`map.hex`) is completely empty at this stage. Every hex on the gri
 - No attrition assigned
 - No roads, bridges, rivers, or other features
 
-CAIME reads the database through RPFM in the background as soon as the map opens; the log says when it is done. Until then you can look around the map, but not edit, save or process it.
+CAIME reads the database through RPFM in the background as soon as the map opens; the log says when it is done. You can paint and save straight away; processing, and the validators that check against the database, wait until it is done.
 
 ### Pointing the Project at Your Mod
 
@@ -290,9 +290,24 @@ A new project has no mod set, so at first CAIME reads only the game's own packs,
 1. Go to **Settings → RPFM Workflow** (only enabled while a project is open).
 2. Type your mod's `.pack` file name, or click **Browse...** and pick the `.pack`.
 3. Click **Save**.
-4. Reload the map with **File → Reload** (Ctrl+R). CAIME reads the database again, with your mod's rows, and the Swatches panel fills with your regions.
+4. Reload the map with **File → Reload** (Ctrl+R). CAIME reads the database again, with your mod's rows.
 
 CAIME remembers the mod for this project, in `caime_metadata.json` next to `map.hex`.
+
+### Adding Your Swatches
+
+The Swatches panel shows the swatches stored **in the map file**, not the database. Reading the database adds none, so a new map's Regions, Ground Types, Climates, Attritions and Areas of Interest panels start empty. Add swatches one at a time with the **New** button in the layer's Actions section (see [Creating a New Swatch](user-guide-painting-with-swatches.md#creating-a-new-swatch)), typing each name exactly as its key in the database. Or add them from the command line with [`fill-swatches`](user-guide-command-line-interface.md#filling-swatches-from-the-database), which checks each key against the database.
+
+**A map does not need everything in the database.** Ground types, climates and attritions are game-wide, so the database lists every one the game has. Give the map only the ones it paints with. The validators report any hex left without one.
+
+**Regions are the exception.** The map's regions must match your map's `campaign_map_regions` rows exactly, one swatch for every row and no others; the Regions validator reports an error for any difference. Areas of interest (Warhammer III and Three Kingdoms) are also listed per map, in `campaign_map_areas_of_interest`. No pack's table says which regions are sea, so tell CAIME: to add every region at once, close the map in CAIME and add the sea regions by name with `--sea`, then the rest, which are added as land:
+
+```
+CAIME.exe fill-swatches -m "{Projects folder}\YourMapName\map.hex" --layer regions --key my_sea_north --key my_sea_south --sea
+CAIME.exe fill-swatches -m "{Projects folder}\YourMapName\map.hex" --layer regions --all
+```
+
+Then open the map again.
 
 ---
 
@@ -480,7 +495,12 @@ File → Reload (Ctrl+R)
        │
        ▼
   CAIME reads the database through RPFM
-  Swatches panel populates with your regions, terrain types, etc.
+
+Add the map's swatches
+  ├── Regions: one for every campaign_map_regions row
+  │     (or CLI: fill-swatches --layer regions --all)
+  └── Ground types, climates, attritions: the ones you paint with
+        (New button, or CLI: fill-swatches --layer <layer> --key <key>)
 
 
 STEP 4: Start painting!
@@ -493,11 +513,14 @@ Select a Swatch → Paint on the map canvas
 
 ## 8. Pro-Tips & Troubleshooting
 
-- **The Swatches panel is empty after creating my map.**
-  Either the database hasn't been read yet, or it has no rows for your map. Check that your mod is set under **Settings → RPFM Workflow**, that you saved the pack in RPFM, and that the `campaign_map` column of your `campaign_map_regions` rows exactly matches what you typed in the CAIME dialog (case-sensitive). Then reload the map with **File → Reload** (Ctrl+R).
+- **The Swatches panel is empty after creating my map, even after reloading.**
+  That's expected: a new map has no swatches, and reading the database doesn't add any. Add them as described in [Adding Your Swatches](#adding-your-swatches).
 
-- **I can't paint, and Save and Processing stay greyed out, after opening the new map.**
-  The database is read in the background after the map opens, so give it a moment. If it stays unavailable, the log says why — usually one of two things: (a) the RPFM path is not set in **Settings → Preferences**, or (b) one of the required tables (such as `regions` or `campaign_map_regions`) has no valid entries in your mod or the game's packs. Check both, then reload the map with **File → Reload** (Ctrl+R).
+- **`fill-swatches --layer regions` finds no regions for my map.**
+  The database has no rows for your map. Check that your mod is set under **Settings → RPFM Workflow**, that you saved the pack in RPFM, and that the `campaign_map` column of your `campaign_map_regions` rows exactly matches what you typed in the CAIME dialog (case-sensitive).
+
+- **Processing stays greyed out after opening the new map.**
+  The database is read in the background after the map opens, so give it a moment; painting and saving don't wait for it. If processing stays unavailable, the log says why — usually one of two things: (a) the RPFM path is not set in **Settings → Preferences**, or (b) one of the required tables (such as `regions` or `campaign_map_regions`) has no valid entries in your mod or the game's packs. Check both, then reload the map with **File → Reload** (Ctrl+R).
 
 - **I typed an odd number for the map width and got an error.**
   Map widths must be even numbers (e.g., 512, 1016, 1024). This is a technical requirement of the hex grid layout. Simply increase or decrease your width by 1 to make it even.
@@ -506,7 +529,7 @@ Select a Swatch → Paint on the map canvas
   The `index` values in your mod's `campaign_map_regions` no longer match the order stored in the `map.hex` binary file. The warning names each region with its place in the map; in RPFM, set each region's `index` to that number, then reload the map in CAIME.
 
 - **I added or removed regions — how do I make CAIME reflect the change?**
-  Always make region changes in your mod first: add or remove the rows in `regions` and `campaign_map_regions` in RPFM, save the pack, then switch to CAIME and reload the map with **File → Reload** (Ctrl+R). CAIME reads the database on load and will pick up whatever is in the saved pack. It never writes to the database, so changes made only inside CAIME's interface will be lost on the next reload.
+  Make region changes in your mod first: add or remove the rows in `regions` and `campaign_map_regions` in RPFM, save the pack, then switch to CAIME and reload the map with **File → Reload** (Ctrl+R) so it reads them. Then make the same change to the map's swatches: add a new region with **New** (or `fill-swatches --layer regions --key <key>`), or remove one with **Remove**. CAIME never writes to the database, and reading it never changes the map's swatches, so the two only match when you change both. The Regions validator reports any difference.
 
 - **I see a warning about exceeding 731,520 hexes.**
   This is a performance advisory, not a hard limit. If your map is very large you may notice slower painting and longer processing times. For most custom campaigns, the default 1016 × 720 canvas is more than enough.

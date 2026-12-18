@@ -11,6 +11,7 @@ namespace CAIME
         private const string AllOption    = "--all";
         private const string KeyOption    = "--key";
         private const string DryRunOption = "--dry-run";
+        private const string SeaOption    = "--sea";
 
         private static readonly LayerType[] FillableLayers =
         {
@@ -29,24 +30,48 @@ namespace CAIME
         }
 
         public override string Name    => "fill-swatches";
-        public override string Summary => "Create a swatch for every database entry the map is missing.";
+        public override string Summary => "Add swatches to the map from the database, by key.";
         public override bool ModifiesMap => true;
 
         public override string[] Usage => new[]
         {
-            "--map <path> (--all | --layer <layer> [--layer <layer> ...]) [--key <key> ...] [--dry-run]",
+            "--map <path> --layer <layer> [--layer <layer> ...] --key <key> [--key <key> ...] [--dry-run]",
+            "--map <path> --layer regions --key <key> [--key <key> ...] --sea [--dry-run]",
+            "--map <path> --all [--layer <layer> ...] [--dry-run]",
         };
 
         protected override void DeclareOptions(CliOptions options)
         {
-            options.List(LayerOption, "-l").Flag(AllOption).List(KeyOption, "-k").Flag(DryRunOption);
+            options.List(LayerOption, "-l").Flag(AllOption).List(KeyOption, "-k").Flag(DryRunOption).Flag(SeaOption);
         }
 
         protected override bool ValidateArguments(CliArguments args)
         {
-            if (args.Has(AllOption) == args.Has(LayerOption))
+            var hasAll  = args.Has(AllOption);
+            var hasKeys = args.Has(KeyOption);
+
+            if (hasAll && hasKeys)
             {
-                CliConsole.Error($"Pass either '{AllOption}' or one or more '{LayerOption} <layer>'.");
+                CliConsole.Error($"Pass either '{KeyOption} <key>' or '{AllOption}', not both.");
+                return false;
+            }
+
+            if (hasAll == false && hasKeys == false)
+            {
+                CliConsole.Error($"Name the swatches to add with '{KeyOption} <key>', or pass '{AllOption}' " +
+                                 "to add every database entry the map does not have yet.");
+                return false;
+            }
+
+            if (hasKeys && args.Has(LayerOption) == false)
+            {
+                CliConsole.Error($"'{KeyOption}' needs the layer the keys belong to: '{LayerOption} <layer>'.");
+                return false;
+            }
+
+            if (args.Has(SeaOption) && hasKeys == false)
+            {
+                CliConsole.Error($"'{SeaOption}' marks the '{KeyOption}' regions as sea; name them with '{KeyOption} <key>'.");
                 return false;
             }
 
@@ -57,6 +82,13 @@ namespace CAIME
         {
             if (TryGetLayers(session, args, out var layers) == false)
             {
+                return CliConsole.ExitUsageError;
+            }
+
+            var isSea = args.Has(SeaOption);
+            if (isSea && (layers.Count != 1 || layers[0] != LayerType.Regions))
+            {
+                CliConsole.Error($"'{SeaOption}' is only for '{LayerOption} regions': the database says which ground types are sea.");
                 return CliConsole.ExitUsageError;
             }
 
@@ -81,6 +113,13 @@ namespace CAIME
                 }
 
                 entries = entries.Where(e => keys.Contains(e.Key)).ToList();
+            }
+
+            // No pack's table says whether a region is sea: CAIME knows only for the map's own regions.
+            // A new region is added as land unless --sea says otherwise.
+            if (isSea)
+            {
+                entries.ForEach(e => e.IsSea = true);
             }
 
             var missing = entries.Where(e => ExistingKeys(session.Map, e.Layer).Contains(e.Key) == false).ToList();
@@ -121,8 +160,9 @@ namespace CAIME
         {
             layers = new List<LayerType>();
 
-            if (args.Has(AllOption))
+            if (args.Has(LayerOption) == false)
             {
+                // Only reachable with --all: every layer of this map that can be filled.
                 layers.AddRange(FillableLayers.Where(session.Layers.Contains));
                 return true;
             }
@@ -200,21 +240,27 @@ namespace CAIME
         protected override void DescribeOptions(StringBuilder help)
         {
             DescribeMapOptions(help, ModifiesMap);
-            Option(help, "--layer, -l <layer>", "Layer to fill. Repeatable. One of:\n" + CliNames.LayerList(FillableLayers) + ".");
-            Option(help, "--all", "Fill every one of those layers this map has.");
-            Option(help, "--key, -k <key>", "Only create the swatch for this database key.\nRepeatable. Default: every missing key.");
-            Option(help, "--dry-run", "List what would be created without changing the map.");
+            Option(help, "--layer, -l <layer>", "Layer the swatches are for. Repeatable. One of:\n" + CliNames.LayerList(FillableLayers) + ".\nRequired with --key.");
+            Option(help, "--key, -k <key>", "Database key of a swatch to add. Repeatable.");
+            Option(help, "--all", "Instead of --key: add every database entry the map\ndoes not have yet, for the --layer layers or, without\n--layer, for every one of those layers this map has.");
+            Option(help, "--sea", "Add the --key regions as sea regions.\nOnly with --layer regions.");
+            Option(help, "--dry-run", "List what would be added without changing the map.");
             help.AppendLine();
-            help.AppendLine("  Regions are read for this campaign map only; ground types, climates and");
-            help.AppendLine("  attritions are game-wide. Needs the game's database.");
-            help.AppendLine("  Swatches the map already has are left alone.");
+            help.AppendLine("  The database lists what a map may use, not what it must have: add the swatches");
+            help.AppendLine("  the map paints with. --all is a quick start that adds everything the database");
+            help.AppendLine("  offers. Regions are read for this campaign map only, from");
+            help.AppendLine("  campaign_map_regions; ground types, climates and attritions are game-wide.");
+            help.AppendLine("  No pack's table says whether a region is sea, so a new region is added as");
+            help.AppendLine("  land unless --sea is given: add sea regions in a run of their own.");
+            help.AppendLine("  Needs the game's database. Swatches the map already has are left alone.");
         }
 
         protected override void DescribeExamples(StringBuilder help)
         {
-            help.AppendLine("-m map.hex --all --dry-run");
-            help.AppendLine("-m map.hex --layer regions");
             help.AppendLine("-m map.hex --layer ground-types --key forest --key sea_ocean");
+            help.AppendLine("-m map.hex --layer regions --all");
+            help.AppendLine("-m map.hex --layer regions --key sea_north --key sea_south --sea");
+            help.AppendLine("-m map.hex --all --dry-run");
         }
     }
 }

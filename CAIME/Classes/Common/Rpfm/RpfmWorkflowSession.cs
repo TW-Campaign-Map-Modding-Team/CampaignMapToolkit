@@ -204,10 +204,11 @@ namespace CAIME.Rpfm
 
             foreach (var table in tables)
             {
-                var definition        = rpfm.GetTableDefinition(table);
+                var definitions       = rpfm.GetTableDefinitions(table);
+                var definition        = definitions[0];
                 var schema            = DatabaseTableConverter.SchemaFromRpfm(definition, FieldsNoPackCarries(table));
                 var booleanColumns    = DatabaseTableConverter.GetBooleanColumns(schema);
-                var colourColumns     = DatabaseTableConverter.GetColourColumns(definition);
+                var colourColumns     = DatabaseTableConverter.GetColourColumns(definitions.SelectMany(columns => columns));
                 var primaryKeyColumns = DatabaseTableConverter.GetPrimaryKeyColumns(schema);
 
                 // The fragment's own file name decides merge order when two sources define the same
