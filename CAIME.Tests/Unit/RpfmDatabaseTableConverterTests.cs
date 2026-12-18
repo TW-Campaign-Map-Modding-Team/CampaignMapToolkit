@@ -108,6 +108,38 @@ namespace CAIME.Tests.Unit
             Assert.AreEqual("0", records[1].Element("r").Value);
         }
 
+        // Warhammer III's own regions fragment is version 0, which groups r, g and b into one colour
+        // column, while the newest version, 6, the schema is made from, has them as plain integers.
+        // Taking the colour columns from every version fills r, g and b from the older fragment.
+        [TestMethod]
+        public void MergeFragments_ColourColumnOfAnOlderVersion_FillsTheNewestVersionsRgb()
+        {
+            var newest = new[] { Column("key", "StringU8", isKey: true), Column("r", "I32", defaultValue: "0"),
+                                 Column("g", "I32", defaultValue: "0"), Column("b", "I32", defaultValue: "0") };
+            var oldest = new[] { Column("key", "StringU8", isKey: true), Column("unnamed colour group_1", "ColourRGB") };
+
+            var gameFragment = new TableFragment("regions", "data__", new[] { "key", "unnamed colour group_1" },
+                new[] { new[] { "wh3_dlc20_chaos_region_black_pit", "896406" } }, isFromMod: false);
+            var modFragment  = new TableFragment("regions", "my_mod", new[] { "key", "r", "g", "b" },
+                new[] { new[] { "my_region", "1", "2", "3" } }, isFromMod: true);
+
+            var schema  = DatabaseTableConverter.SchemaFromRpfm(newest, null);
+            var records = DatabaseTableConverter.MergeFragments(new[] { gameFragment, modFragment }, "regions",
+                DatabaseTableConverter.GetBooleanColumns(schema), DatabaseTableConverter.GetColourColumns(newest.Concat(oldest)),
+                DatabaseTableConverter.GetPrimaryKeyColumns(schema), schema.Fields, null)
+                .Root.Elements("regions").ToDictionary(record => record.Element("key").Value);
+
+            // 896406 -> r=137 (0x89), g=100 (0x64), b=6, the Assembly Kit's colour for the Black Pit.
+            var blackPit = records["wh3_dlc20_chaos_region_black_pit"];
+            Assert.AreEqual("137", blackPit.Element("r").Value);
+            Assert.AreEqual("100", blackPit.Element("g").Value);
+            Assert.AreEqual("6", blackPit.Element("b").Value);
+
+            var myRegion = records["my_region"];
+            Assert.AreEqual("1", myRegion.Element("r").Value, "A fragment of the newest version keeps its plain r, g and b.");
+            Assert.AreEqual("3", myRegion.Element("b").Value);
+        }
+
         // Only RPFM's schema says which columns are colours: a text column named like one, holding
         // what looks like a hex colour, keeps its value.
         [TestMethod]
