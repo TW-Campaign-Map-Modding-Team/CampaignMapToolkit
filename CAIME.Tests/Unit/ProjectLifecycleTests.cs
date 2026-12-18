@@ -168,14 +168,14 @@ namespace CAIME.Tests.Unit
         }
 
         [TestMethod]
-        public void Resize_ReportsWhetherTheDimensionsActuallyChanged()
+        public void Resize_ReportsWhetherThePaddingChangedAnything()
         {
             var project = OpenNewProject();
 
-            Assert.IsFalse(project.Resize(8, 6, 0, 0, 0, 0),
-                "Resizing to the current dimensions must report that nothing changed.");
+            Assert.IsFalse(project.Resize(new MapPadding(0, 0, 0, 0)),
+                "Padding nothing must report that nothing changed.");
 
-            Assert.IsTrue(project.Resize(10, 8, 2, 0, 2, 0), "A real resize must report a change.");
+            Assert.IsTrue(project.Resize(new MapPadding(0, 2, 2, 0)), "A real resize must report a change.");
             Assert.AreEqual(10u, project.MapWidth,  "MapWidth");
             Assert.AreEqual(8u,  project.MapHeight, "MapHeight");
         }
@@ -357,10 +357,10 @@ namespace CAIME.Tests.Unit
             var raised = 0;
             manager.OnMapResized += (sender, e) => raised++;
 
-            manager.ResizeProject(8, 6, 0, 0, 0, 0);
-            Assert.AreEqual(0, raised, "Resizing to the current dimensions must raise nothing.");
+            manager.ResizeProject(new MapPadding(0, 0, 0, 0));
+            Assert.AreEqual(0, raised, "Padding nothing must raise nothing.");
 
-            manager.ResizeProject(10, 8, 2, 0, 2, 0);
+            manager.ResizeProject(new MapPadding(0, 2, 2, 0));
             Assert.AreEqual(1, raised, "A real resize must raise OnMapResized.");
         }
 
