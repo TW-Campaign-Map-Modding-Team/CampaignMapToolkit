@@ -237,15 +237,16 @@ namespace CAIME
             return true;
         }
 
-        public bool Resize(uint newWidth, uint newHeight, int newPadRight, int newPadLeft, int newPadTop, int newPadBottom)
+        /// <summary>Pads the map; false when the padding changes nothing.</summary>
+        public bool Resize(MapPadding padding)
         {
-            if (newWidth != MapWidth || newHeight != MapHeight)
+            if (padding.IsNone)
             {
-                MapHexFile.ResizeMapHex(newWidth, newHeight, newPadRight, newPadLeft, newPadTop, newPadBottom);
-                return true;
+                return false;
             }
 
-            return false;
+            MapHexFile.ResizeMapHex(padding);
+            return true;
         }
 
         public void UpdatePath(string newPath)
@@ -782,9 +783,9 @@ namespace CAIME
             LoggerViewModel.Log($"Backup finished successfully!", LogLevel.Info);
         }
 
-        public void ResizeProject(uint newWidth, uint newHeight, int newPadRight, int newPadLeft, int newPadTop, int newPadBottom)
+        public void ResizeProject(MapPadding padding)
         {
-            if (Project.Resize(newWidth, newHeight, newPadRight, newPadLeft, newPadTop, newPadBottom))
+            if (Project.Resize(padding))
             {
                 OnMapResized?.Invoke(this, new RoutedEventArgs());
                 LoggerViewModel.Log("The hex map has been resized!", LogLevel.Info);

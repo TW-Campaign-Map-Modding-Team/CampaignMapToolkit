@@ -317,6 +317,7 @@
     <Compile Include="Classes\MapHex\DatabaseSwatches.cs" />
     <Compile Include="Classes\MapHex\MapHexEditor.Regions.cs" />
     <Compile Include="Classes\MapHex\CampaignMask.cs" />
+    <Compile Include="Classes\MapHex\MapPadding.cs" />
     <Compile Include="Classes\MapHex\MapHexEditor.CampaignMasks.cs" />
     <Compile Include="Classes\MapHex\MapHexFile.cs" />
     <Compile Include="Classes\Common\UndoRedoManager.cs" />
@@ -1035,4 +1036,4 @@
   <Target Name="BuildMapDataBuilderWin32" AfterTargets="Build">
     <MSBuild Projects="$(MSBuildThisFileDirectory)..\MapDataBuilder\MapDataBuilder.vcxproj" Properties="Configuration=$(Configuration);Platform=Win32" Targets="Build" />
   </Target>
-</Project>
+</Project>

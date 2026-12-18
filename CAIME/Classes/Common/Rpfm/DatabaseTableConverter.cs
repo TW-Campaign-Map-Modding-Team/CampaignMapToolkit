@@ -74,9 +74,11 @@ namespace CAIME.Rpfm
 
         /// <summary>
         /// The columns RPFM's schema gives as colours, each packed into one RRGGBB column, which
-        /// <see cref="MergeFragments"/> expands into the r, g and b fields.
+        /// <see cref="MergeFragments"/> expands into the r, g and b fields. Pass the columns of every
+        /// version of the table (see <see cref="RpfmService.GetTableDefinitions"/>): a fragment saved
+        /// with an older version can have a colour column the newest version does not.
         /// </summary>
-        public static ISet<string> GetColourColumns(IReadOnlyList<RpfmColumn> columns)
+        public static ISet<string> GetColourColumns(IEnumerable<RpfmColumn> columns)
         {
             return new HashSet<string>(columns.Where(column => RpfmType(column) == ColourType).Select(column => column.Name),
                 StringComparer.OrdinalIgnoreCase);

@@ -10,8 +10,8 @@
         Width="Auto"
         MinWidth="500"
         MaxWidth="500"
-        MinHeight="320"
-        MaxHeight="320"
+        MinHeight="350"
+        MaxHeight="350"
         SizeToContent="WidthAndHeight"
         WindowStartupLocation="CenterOwner"
         WindowStyle="ToolWindow"
@@ -103,7 +103,7 @@
                      Width="75"
                      IsReadOnly="True"
                      VerticalAlignment="Center"
-                     Text="{Binding OldWidth, FallbackValue=old_width}"
+                     Text="{Binding OldWidth, Mode=OneWay, FallbackValue=old_width}"
                      Style="{StaticResource DarkTextBox}"
                      Name="oldWidth" />
 
@@ -113,7 +113,7 @@
                      Width="75"
                      IsReadOnly="True"
                      VerticalAlignment="Center"
-                     Text="{Binding NewWidth, FallbackValue=new_width}"
+                     Text="{Binding NewWidth, Mode=OneWay, FallbackValue=new_width}"
                      Style="{StaticResource DarkTextBox}"
                      Name="newWidth" />
 
@@ -152,7 +152,7 @@
                     Width="75"
                     IsReadOnly="True"
                     VerticalAlignment="Center"
-                    Text="{Binding OldHeight, FallbackValue=old_height}"
+                    Text="{Binding OldHeight, Mode=OneWay, FallbackValue=old_height}"
                     Style="{StaticResource DarkTextBox}"
                     Name="oldHeight" />
 
@@ -162,7 +162,7 @@
                     Width="75"
                     IsReadOnly="True"
                     VerticalAlignment="Center"
-                    Text="{Binding NewHeight, FallbackValue=new_height}"
+                    Text="{Binding NewHeight, Mode=OneWay, FallbackValue=new_height}"
                     Style="{StaticResource DarkTextBox}"
                     Name="newHeight" />
             </Grid>
@@ -175,7 +175,7 @@
                  Margin="5 5"
                  Width="75"
                  VerticalAlignment="Center"
-                 Text="{Binding NewPadLeft, FallbackValue=pad_left}"
+                 Text="{Binding NewPadLeft, UpdateSourceTrigger=PropertyChanged, FallbackValue=pad_left}"
                  Style="{StaticResource DarkTextBox}"
                  Name="newPadLeft" />
 
@@ -185,7 +185,7 @@
                  Margin="5 5"
                  Width="75"
                  VerticalAlignment="Center"
-                 Text="{Binding NewPadTop, FallbackValue=pad_top}"
+                 Text="{Binding NewPadTop, UpdateSourceTrigger=PropertyChanged, FallbackValue=pad_top}"
                  Style="{StaticResource DarkTextBox}"
                  Name="newPadTop" />
 
@@ -194,7 +194,7 @@
                  Margin="5 5"
                  Width="75"
                  VerticalAlignment="Center"
-                 Text="{Binding NewPadBottom, FallbackValue=pad_bottom}"
+                 Text="{Binding NewPadBottom, UpdateSourceTrigger=PropertyChanged, FallbackValue=pad_bottom}"
                  Style="{StaticResource DarkTextBox}"
                  Name="newPadBottom" />
 
@@ -204,7 +204,7 @@
                  Margin="5 5"
                  Width="75"
                  VerticalAlignment="Center"
-                 Text="{Binding NewPadRight, FallbackValue=pad_right}"
+                 Text="{Binding NewPadRight, UpdateSourceTrigger=PropertyChanged, FallbackValue=pad_right}"
                  Style="{StaticResource DarkTextBox}"
                  Name="newPadRight" />
 
@@ -213,6 +213,15 @@
                    Grid.ColumnSpan="9"
                    Margin="0 5"
                    Background="{StaticResource BackgroundDarkV3Brush}" />
+
+        <TextBlock Grid.Row="10"
+                   Grid.Column="0"
+                   Grid.ColumnSpan="9"
+                   Margin="10 5 180 5"
+                   Text="{Binding Problem, Mode=OneWay}"
+                   Foreground="#FFFF6666"
+                   TextWrapping="Wrap"
+                   VerticalAlignment="Center" />
 
         <StackPanel Grid.Row="10"
                     Grid.Column="0"
@@ -227,6 +236,7 @@
                     Padding="15 3"
                     Margin="0 5 0 5"
                     Style="{StaticResource DarkButton}"
+                    IsEnabled="{Binding CanResize}"
                     Click="ConfirmButton_Click"/>
 
             <Button x:Name="cancelButton"

@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using CAIME;
 using CAIME.Tests.Helpers;
@@ -603,31 +604,83 @@ namespace CAIME.Tests.Unit
         [TestMethod]
         public void ResizeMapHex_GrowingMap_ShiftsOriginalContentAndRestampsCoordinates()
         {
-            var map = MapHexHarness.BuildGrid(3, 3);
+            var map = MapHexHarness.BuildGrid(4, 3);
 
-            for (int i = 0; i < 9; ++i)
+            for (int i = 0; i < 12; ++i)
                 map.HexData[i].GroundTypeIndex = (sbyte)i;
 
-            Assert.IsTrue(map.ResizeMapHex(5, 5, newPadRight: 1, newPadLeft: 1, newPadTop: 1, newPadBottom: 1));
+            map.ResizeMapHex(new MapPadding(left: 2, right: 2, top: 1, bottom: 1));
 
-            Assert.AreEqual(5u,  map.MapWidth,  "Width");
+            Assert.AreEqual(8u,  map.MapWidth,  "Width");
             Assert.AreEqual(5u,  map.MapHeight, "Height");
-            Assert.AreEqual(25u, map.Capacity,  "Capacity");
-            Assert.AreEqual(25,  map.HexData.Length, "Hex data length");
+            Assert.AreEqual(40u, map.Capacity,  "Capacity");
+            Assert.AreEqual(40,  map.HexData.Length, "Hex data length");
 
-            Assert.AreEqual(0, map.HexData[1 * 5 + 1].GroundTypeIndex, "Original hex 0 did not land at (1,1).");
-            Assert.AreEqual(8, map.HexData[3 * 5 + 3].GroundTypeIndex, "Original hex 8 did not land at (3,3).");
+            Assert.AreEqual(0,  map.HexData[1 * 8 + 2].GroundTypeIndex, "Original hex 0 did not land at (2,1).");
+            Assert.AreEqual(11, map.HexData[3 * 8 + 5].GroundTypeIndex, "Original hex 11 did not land at (5,3).");
 
             for (int row = 0; row < 5; ++row)
             {
-                for (int col = 0; col < 5; ++col)
+                for (int col = 0; col < 8; ++col)
                 {
-                    var hex = map.HexData[row * 5 + col];
+                    var hex = map.HexData[row * 8 + col];
                     Assert.AreEqual(col,           hex.Q,     $"Q at ({col},{row})");
                     Assert.AreEqual(row,           hex.R,     $"R at ({col},{row})");
-                    Assert.AreEqual(row * 5 + col, hex.Index, $"Index at ({col},{row})");
+                    Assert.AreEqual(row * 8 + col, hex.Index, $"Index at ({col},{row})");
                 }
             }
+        }
+
+        // Odd columns sit half a hex off even ones, so the padding must move every hex to a column
+        // of the same parity, or the hexes that touched would no longer touch.
+        [DataTestMethod]
+        [DataRow(2, 0, 0, 0)]
+        [DataRow(0, 2, 0, 0)]
+        [DataRow(2, 2, 1, 1)]
+        [DataRow(0, 0, 1, 0)]
+        [DataRow(0, 0, 0, 1)]
+        [DataRow(4, -2, 3, -1)]
+        public void ResizeMapHex_KeepsEveryOriginalHexNextToTheSameNeighbours(int left, int right, int top, int bottom)
+        {
+            const int width = 6, height = 5;
+            var map = MapHexHarness.BuildGrid(width, height);
+            for (int i = 0; i < width * height; ++i)
+                map.HexData[i].GroundTypeIndex = (sbyte)i;
+
+            var before = map.HexData;
+            map.ResizeMapHex(new MapPadding(left, right, top, bottom));
+
+            for (int row = 0; row < height; ++row)
+            {
+                for (int col = 0; col < width; ++col)
+                {
+                    var neighboursBefore = NeighbourGroundTypes(before, width, height, col, row);
+                    var neighboursAfter  = NeighbourGroundTypes(map.HexData, (int)map.MapWidth, (int)map.MapHeight, col + left, row + bottom);
+
+                    if (neighboursBefore.Count == HexGridUtility.NEIGHBOURS_COUNT && neighboursAfter.Count == HexGridUtility.NEIGHBOURS_COUNT)
+                    {
+                        CollectionAssert.AreEquivalent(neighboursBefore, neighboursAfter, $"Neighbours of original hex ({col},{row})");
+                    }
+                }
+            }
+        }
+
+        [DataTestMethod]
+        [DataRow(1, 1, 0, 0)]
+        [DataRow(1, 0, 0, 0)]
+        [DataRow(0, 1, 0, 0)]
+        [DataRow(-6, 0, 0, 0)]
+        [DataRow(0, 0, -2, -2)]
+        public void ResizeMapHex_RefusedPadding_LeavesTheMapAlone(int left, int right, int top, int bottom)
+        {
+            var map      = MapHexHarness.BuildGrid(4, 4);
+            var original = map.HexData;
+
+            Assert.ThrowsException<ArgumentException>(() => map.ResizeMapHex(new MapPadding(left, right, top, bottom)));
+
+            Assert.AreEqual(4u, map.MapWidth,  "Width");
+            Assert.AreEqual(4u, map.MapHeight, "Height");
+            Assert.AreSame(original, map.HexData, "Hex data");
         }
 
         // Padding clamps to the nearest edge hex, so one source hex feeds several target cells.
@@ -638,10 +691,10 @@ namespace CAIME.Tests.Unit
             for (int i = 0; i < 4; ++i)
                 map.HexData[i].GroundTypeIndex = (sbyte)(i + 1);
 
-            map.ResizeMapHex(4, 4, newPadRight: 1, newPadLeft: 1, newPadTop: 1, newPadBottom: 1);
+            map.ResizeMapHex(new MapPadding(left: 2, right: 2, top: 1, bottom: 1));
 
-            var cornerPad = map.HexData[0 * 4 + 0];
-            var original  = map.HexData[1 * 4 + 1];
+            var cornerPad = map.HexData[0 * 6 + 0];
+            var original  = map.HexData[1 * 6 + 2];
 
             Assert.AreEqual(1, cornerPad.GroundTypeIndex, "Padding did not take the clamped edge hex's value.");
             Assert.AreEqual(1, original.GroundTypeIndex,  "The original hex lost its value.");
@@ -659,7 +712,7 @@ namespace CAIME.Tests.Unit
             for (int i = 0; i < 16; ++i)
                 map.HexData[i].GroundTypeIndex = (sbyte)i;
 
-            Assert.IsTrue(map.ResizeMapHex(2, 2, newPadRight: -1, newPadLeft: 0, newPadTop: -1, newPadBottom: 0));
+            map.ResizeMapHex(new MapPadding(left: 0, right: -2, top: -2, bottom: 0));
 
             Assert.AreEqual(2u, map.MapWidth,  "Width");
             Assert.AreEqual(2u, map.MapHeight, "Height");
@@ -676,7 +729,7 @@ namespace CAIME.Tests.Unit
         {
             var map = CreateAndLoad(0x14, "warhammer3", width: 4, height: 4);
 
-            map.ResizeMapHex(6, 5, newPadRight: 2, newPadLeft: 0, newPadTop: 1, newPadBottom: 0);
+            map.ResizeMapHex(new MapPadding(left: 0, right: 2, top: 1, bottom: 0));
             Assert.IsTrue(map.Save(_dir, "resized"), "Save returned false.");
 
             var reloaded = Load("resized");
@@ -684,6 +737,24 @@ namespace CAIME.Tests.Unit
             Assert.AreEqual(5u,  reloaded.MapHeight, "Height");
             Assert.AreEqual(30u, reloaded.Capacity,  "Capacity");
             Assert.AreEqual(30,  reloaded.HexData.Length, "Hex data length");
+        }
+
+        // The ground types of the hexes around (col, row); none when (col, row) is off the map.
+        private static List<int> NeighbourGroundTypes(Hex[] hexes, int width, int height, int col, int row)
+        {
+            var around = new List<int>();
+            if (col < 0 || col >= width || row < 0 || row >= height)
+                return around;
+
+            var hex = hexes[row * width + col];
+            for (ushort dir = 0; dir < HexGridUtility.NEIGHBOURS_COUNT; ++dir)
+            {
+                int nbrIndex = HexGridUtility.GetNeighbourIndexFast(hex, dir, width, height);
+                if (nbrIndex != -1)
+                    around.Add(hexes[nbrIndex].GroundTypeIndex);
+            }
+
+            return around;
         }
 
         // Renaming a region onto the name of another region still on the map would leave one key

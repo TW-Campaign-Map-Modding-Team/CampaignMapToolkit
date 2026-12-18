@@ -179,13 +179,34 @@ namespace CAIME.Rpfm
         }
 
         /// <summary>
-        /// The columns RPFM's schema defines for <paramref name="table"/> (without the <c>_tables</c>
-        /// suffix), in order: the version the game's files have, or the newest one.
+        /// The columns of every version RPFM's schema has for <paramref name="table"/> (without the
+        /// <c>_tables</c> suffix), newest first, each in order as table.rows sends them, with a
+        /// colour group as one <c>ColourRGB</c> column. Every version is needed: RPFM decodes each
+        /// fragment with the version it was saved with, and the versions do not all group the same
+        /// fields into colours. Warhammer III's own regions fragment is version 0, which groups r, g
+        /// and b into one colour, while the newest version, 6, has them as plain integers.
         /// </summary>
-        public IReadOnlyList<RpfmColumn> GetTableDefinition(string table)
+        public IReadOnlyList<IReadOnlyList<RpfmColumn>> GetTableDefinitions(string table)
         {
-            return _server.Call<TableDefinition>($"read the schema of {table}", "schema.definition",
-                new { table_name = $"{table}_tables" }, DefaultTimeout).Columns;
+            var operation = $"read the schema of {table}";
+            var tableName = $"{table}_tables";
+
+            var versions = _server.Call<RawDefinitions>(operation, "schema.raw_definitions", new { table_name = tableName }, DefaultTimeout)
+                .Definitions
+                .Select(definition => definition.Version)
+                .OrderByDescending(version => version)
+                .ToList();
+
+            // Without a version, schema.definition answers with the newest.
+            if (versions.Count == 0)
+            {
+                return new[] { _server.Call<TableDefinition>(operation, "schema.definition", new { table_name = tableName }, DefaultTimeout).Columns };
+            }
+
+            return versions
+                .Select(version => (IReadOnlyList<RpfmColumn>)_server.Call<TableDefinition>(operation, "schema.definition",
+                    new { table_name = tableName, version }, DefaultTimeout).Columns)
+                .ToList();
         }
 
         public void Dispose()
@@ -273,6 +294,18 @@ namespace CAIME.Rpfm
         {
             [JsonProperty("columns")]
             public List<RpfmColumn> Columns { get; set; } = new List<RpfmColumn>();
+        }
+
+        private sealed class RawDefinitions
+        {
+            [JsonProperty("definitions")]
+            public List<RawDefinition> Definitions { get; set; } = new List<RawDefinition>();
+        }
+
+        private sealed class RawDefinition
+        {
+            [JsonProperty("version")]
+            public int Version { get; set; }
         }
 
         private sealed class SessionStatus
