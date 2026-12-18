@@ -195,8 +195,9 @@ namespace CAIME
             help.AppendLine($"  {string.Join(", ", _commandNames())}.");
             help.AppendLine();
             help.AppendLine("  Example commands file:");
-            help.AppendLine("    # fill the database's swatches, then paint with them");
-            help.AppendLine("    fill-swatches --all");
+            help.AppendLine("    # add swatches from the database, then paint with them");
+            help.AppendLine("    fill-swatches --layer regions --all");
+            help.AppendLine("    fill-swatches --layer climates --key climate_temperate");
             help.AppendLine("    paint --layer regions --swatch my_region --hex 10,10 --brush-size 4");
             help.AppendLine("    line --layer roads --from 10,10 --to 60,32");
             help.AppendLine("    fill --layer climates --swatch climate_temperate --hex 10,10 --source-layer regions");

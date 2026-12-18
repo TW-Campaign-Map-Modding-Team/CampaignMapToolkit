@@ -8,7 +8,7 @@ Most of what you do in the CAIME editor can also be done from a terminal, withou
 - **Validate** layers — everything under **Tools > Validate**.
 - **Create** a new project, from scratch or from a template.
 - **Paint** with the Brush, Eraser, Line and Flood Fill tools, and read hexes like the Color Picker.
-- **Fill swatches from the database** — add every region, ground type, climate, attrition or area of interest the map is missing.
+- **Fill swatches from the database** — add regions, ground types, climates, attritions or areas of interest to the map by their database keys.
 - **Import and export layers** as `.hex_layer` files or images.
 - **Query** a map — its name, game, size, layers, swatches, and everything about a single hex.
 - **Change settings** — the same preferences as **Settings > Preferences**.
@@ -101,7 +101,7 @@ CAIME.exe <command> [options]
 | `line` | Paints a straight line of hexes — the **Line** tool. |
 | `fill` | Fills a connected area — the **Flood Fill** tool. |
 | `pick` | Shows the swatch each layer holds at a hex — the **Color Picker** tool. |
-| `fill-swatches` | Creates swatches for the database entries the map is missing. |
+| `fill-swatches` | Adds swatches to the map from the database, by key. |
 | `import-layer` | Imports `.hex_layer` files — **Tools > Import > Layer data**. |
 | `export-layer` | Exports layers to images or `.hex_layer` files — **Tools > Export > Layer data**. |
 | `query` | Prints information about a map and its hexes. |
@@ -305,7 +305,7 @@ CAIME.exe create --list-templates
 CAIME.exe create --name my_attila_mod --template main_attila_map
 ```
 
-When it finishes, `create` prints the path of the new `map.hex`, ready to pass to `--map`. A brand-new map has no regions, ground types, climates or attritions yet — use [`fill-swatches`](#filling-swatches-from-the-database) to add them from the game's database.
+When it finishes, `create` prints the path of the new `map.hex`, ready to pass to `--map`. A brand-new map has no regions, ground types, climates or attritions yet. Use [`fill-swatches`](#filling-swatches-from-the-database) to add its regions and the others it will paint with from the game's database.
 
 ---
 
@@ -407,31 +407,42 @@ Hex 20,15:
 ## Filling Swatches from the Database
 
 ```
-CAIME.exe fill-swatches --map <path> (--all | --layer <layer> [--layer <layer> ...]) [--key <key> ...] [--dry-run]
+CAIME.exe fill-swatches --map <path> --layer <layer> [--layer <layer> ...] --key <key> [--key <key> ...] [--dry-run]
+CAIME.exe fill-swatches --map <path> --all [--layer <layer> ...] [--dry-run]
+CAIME.exe fill-swatches --map <path> --layer regions --key <key> [--key <key> ...] --sea [--dry-run]
 ```
 
-The swatches for regions, ground types, climates, attritions and areas of interest come from the map itself. A new map has none, and a map may be missing ones the game's database has gained since. `fill-swatches` **creates a swatch for every database entry the map is missing**, exactly as if you had added each one with the **New** button in the layer's Actions section (see [Creating a New Swatch](user-guide-painting-with-swatches.md#creating-a-new-swatch)). Swatches the map already has are left alone.
+The swatches for regions, ground types, climates, attritions and areas of interest come from the map itself, not from the database. A new map has none. `fill-swatches` adds swatches whose keys come from the game's database, exactly as if you had added each one with the **New** button in the layer's Actions section (see [Creating a New Swatch](user-guide-painting-with-swatches.md#creating-a-new-swatch)), but with each key checked against the database so a typo is caught. Swatches the map already has are left alone.
+
+> **A map does not need everything in the database.** The database lists what a map *may* use. Give the map the ground types, climates, attritions and areas of interest it paints with, and leave the rest out. The validators report any hex left without one.
+>
+> **Regions are the exception.** A map's regions must match its `campaign_map_regions` rows exactly, one swatch for every row and no others. The Regions validator reports an error for any difference. To bring them in line, add the sea regions first with `--layer regions --key <key> ... --sea`, then the rest with `--layer regions --all`, which adds them as land.
 
 | Option | Meaning |
 |---|---|
-| `--all` | Fill every one of these layers the map's game has. |
-| `--layer`, `-l` | Fill just this layer: `regions`, `ground-types`, `climates`, `attritions` or `areas-of-interest`. Repeatable. |
-| `--key`, `-k` | Only create the swatch for this database key. Repeatable. |
-| `--dry-run` | List what would be created without changing the map. |
+| `--layer`, `-l` | The layer the swatches are for: `regions`, `ground-types`, `climates`, `attritions` or `areas-of-interest`. Repeatable. Required with `--key`. |
+| `--key`, `-k` | The database key of a swatch to add. Repeatable. |
+| `--all` | Instead of `--key`: add every database entry the map does not have yet, for the `--layer` layers, or without `--layer` for every one of these layers the map's game has. A quick start; you can delete the swatches the map doesn't use later. |
+| `--sea` | Add the `--key` regions as sea regions. Only with `--layer regions`. |
+| `--dry-run` | List what would be added without changing the map. |
+
+Pass either `--key` or `--all`. `--layer` on its own is refused, so that a layer is never filled with the whole database by accident.
 
 What is read from the database:
 
-- **Regions** — the regions listed for this campaign map (matched by the map's name), land and sea.
-- **Ground types** — every ground type in the game, land and sea.
-- **Climates** and **attritions** — every one in the game. (Only land and sea terrain attritions are used, as in the editor.)
-- **Areas of interest** — Warhammer III and Three Kingdoms only, for this campaign map.
+- **Regions**: the regions listed in `campaign_map_regions` for this campaign map (matched by the map's name). Not the game-wide `regions` table. No pack's table says whether a region is land or sea, so CAIME only knows that for the regions the map already has: a new region is added as **land** unless you pass `--sea`. Add sea regions in a run of their own, naming them with `--key`.
+- **Ground types**: every ground type in the game, land and sea.
+- **Climates** and **attritions**: every one in the game. (Only land and sea terrain attritions are used, as in the editor.)
+- **Areas of interest**: Warhammer III and Three Kingdoms only, for this campaign map.
 
 `fill-swatches` needs the game's database, read through RPFM, so the RPFM path must be set.
 
 ```
-CAIME.exe fill-swatches -m map.hex --all --dry-run
-CAIME.exe fill-swatches -m map.hex --all
 CAIME.exe fill-swatches -m map.hex --layer ground-types --key forest --key sea_ocean
+CAIME.exe fill-swatches -m map.hex --layer climates --key climate_temperate
+CAIME.exe fill-swatches -m map.hex --layer regions --key sea_north --key sea_south --sea
+CAIME.exe fill-swatches -m map.hex --layer regions --all
+CAIME.exe fill-swatches -m map.hex --all --dry-run
 ```
 
 ---
@@ -584,7 +595,8 @@ The commands file has one command per line, written exactly as on the command li
 
 ```
 # edits.txt
-fill-swatches --all
+fill-swatches --layer regions --all
+fill-swatches --layer ground-types --key grassland
 fill --layer ground-types --swatch grassland --hex 0,0
 paint --layer regions --swatch my_region --hex 10,10 --brush-size 4
 line --layer roads --from 10,10 --to 60,32 --to 80,32
@@ -674,10 +686,12 @@ CAIME.exe process -m "C:\maps\my_map\map.hex" --pathfinding --trade-routes
 CAIME.exe validate --map "C:\maps\my_map\map.hex" --all
 ```
 
-**Start a new Warhammer III map and give it the game's ground types, climates and attritions:**
+**Start a new Warhammer III map, give it all its regions and the ground types it will paint with:**
 ```
 CAIME.exe create --name my_map --game warhammer3 --width 800 --height 600
-CAIME.exe fill-swatches -m "{Projects folder}\my_map\map.hex" --layer ground-types --layer climates --layer attritions
+CAIME.exe fill-swatches -m "{Projects folder}\my_map\map.hex" --layer regions --key my_sea_north --key my_sea_south --sea
+CAIME.exe fill-swatches -m "{Projects folder}\my_map\map.hex" --layer regions --all
+CAIME.exe fill-swatches -m "{Projects folder}\my_map\map.hex" --layer ground-types --key grassland --key forest --key sea_ocean
 ```
 
 **Fill the whole map with one ground type, then paint a forest:**
