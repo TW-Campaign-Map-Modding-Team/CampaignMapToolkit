@@ -124,6 +124,11 @@
                       IsEnabled="{Binding Source={x:Static local:AppStateContext.Instance},
                                           Path=IsMapDataEditorEnabled}"/>
 
+            <MenuItem Header="Database Importer..."
+                      Click="DatabaseSwatches_Click"
+                      IsEnabled="{Binding Source={x:Static local:AppStateContext.Instance},
+                                          Path=IsDatabaseStepEnabled}"/>
+
             <MenuItem Header="Shader Resolution Corrector"
                       Click="ShaderResolutionCorrector_Click"
                       IsEnabled="{Binding Source={x:Static local:AppStateContext.Instance},

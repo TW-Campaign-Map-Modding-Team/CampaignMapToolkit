@@ -13,14 +13,7 @@ namespace CAIME
         private const string DryRunOption = "--dry-run";
         private const string SeaOption    = "--sea";
 
-        private static readonly LayerType[] FillableLayers =
-        {
-            LayerType.Regions,
-            LayerType.GroundTypes,
-            LayerType.Climates,
-            LayerType.Attritions,
-            LayerType.AreasOfInterest,
-        };
+        private static readonly LayerType[] FillableLayers = DatabaseSwatches.Layers;
 
         private sealed class DatabaseEntry
         {
@@ -140,7 +133,7 @@ namespace CAIME
                     continue;
                 }
 
-                if (Create(session.Project.MapHexEditor, entry) == false)
+                if (DatabaseSwatches.Add(session.Project.MapHexEditor, entry.Layer, entry.Key, entry.IsSea) == false)
                 {
                     CliConsole.Error($"Could not create {description}. See the messages above for details.");
                     return CliConsole.ExitProcessingError;
@@ -192,51 +185,13 @@ namespace CAIME
 
         private static IEnumerable<DatabaseEntry> DatabaseEntries(DatabaseViewModel database, LayerType layer)
         {
-            switch (layer)
-            {
-                case LayerType.Regions:
-                    return database.CachedRegions.Select(r => new DatabaseEntry { Layer = layer, Key = r.Key, IsSea = r.IsSea });
-                case LayerType.GroundTypes:
-                    return database.CachedGroundTypes.Select(g => new DatabaseEntry { Layer = layer, Key = g.Key, IsSea = g.IsSea });
-                case LayerType.Climates:
-                    return database.CachedClimates.Select(c => new DatabaseEntry { Layer = layer, Key = c.Key });
-                case LayerType.Attritions:
-                    return database.CachedAttritions.Select(a => new DatabaseEntry { Layer = layer, Key = a.Key });
-                case LayerType.AreasOfInterest:
-                    return database.CachedAreasOfInterest.Select(a => new DatabaseEntry { Layer = layer, Key = a.Key });
-            }
-
-            return Enumerable.Empty<DatabaseEntry>();
+            return DatabaseSwatches.Entries(database, layer).Select(e => new DatabaseEntry { Layer = layer, Key = e.Key, IsSea = e.IsSea });
         }
 
         private static HashSet<string> ExistingKeys(MapHexFile map, LayerType layer)
         {
-            switch (layer)
-            {
-                case LayerType.Regions:         return new HashSet<string>(map.LandRegions.Concat(map.SeaRegions));
-                case LayerType.GroundTypes:     return new HashSet<string>(map.LandGroundTypes.Concat(map.SeaGroundTypes));
-                case LayerType.Climates:        return new HashSet<string>(map.Climates);
-                case LayerType.Attritions:      return new HashSet<string>(map.Attritions);
-                case LayerType.AreasOfInterest: return new HashSet<string>(map.AreasOfInterest);
-            }
-
-            return new HashSet<string>();
+            return new HashSet<string>(DatabaseSwatches.MapEntries(map, layer).Select(e => e.Key));
         }
-
-        private static bool Create(MapHexEditor editor, DatabaseEntry entry)
-        {
-            switch (entry.Layer)
-            {
-                case LayerType.Regions:         return editor.CreateNewRegion(entry.Key, entry.IsSea)      != Hex.INVALID_REGION_INDEX;
-                case LayerType.GroundTypes:     return editor.CreateNewGroundType(entry.Key, entry.IsSea)  != Hex.INVALID_GROUND_TYPE_INDEX;
-                case LayerType.Climates:        return editor.CreateNewClimate(entry.Key)                  != Hex.INVALID_CLIMATE_INDEX;
-                case LayerType.Attritions:      return editor.CreateNewAttrition(entry.Key)                != Hex.INVALID_ATTRITION_INDEX;
-                case LayerType.AreasOfInterest: return editor.CreateNewAreaOfInterest(entry.Key)           != Hex.INVALID_AREA_OF_INT_INDEX;
-            }
-
-            return false;
-        }
-
         protected override void DescribeOptions(StringBuilder help)
         {
             DescribeMapOptions(help, ModifiesMap);

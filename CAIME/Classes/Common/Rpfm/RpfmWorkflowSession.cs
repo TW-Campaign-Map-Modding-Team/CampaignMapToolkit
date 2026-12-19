@@ -162,9 +162,11 @@ namespace CAIME.Rpfm
             }
         }
 
-        // Only this campaign map's regions go into the region tables: CAIME reads no other. A region
-        // campaign_map_regions puts on this map that the hex map does not have yet is still kept, so
-        // the project opens. Row order does not matter: the map.hex decides region order.
+        // campaign_map_regions and regions_to_provinces keep only this campaign map's rows. regions keeps
+        // every row, so the Database Importer window can offer any region; DatabaseViewModel picks this
+        // map's out of it by campaign_map_regions. A region campaign_map_regions puts on this map that
+        // the hex map does not have yet is still kept, so the project opens. Row order does not matter:
+        // the map.hex decides region order.
         private IReadOnlyDictionary<string, RowFilter> RestrictRegionsToThisMap(Dictionary<string, List<TableFragment>> fragmentsByTable)
         {
             var regionsOnThisMap = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -189,7 +191,6 @@ namespace CAIME.Rpfm
             return new Dictionary<string, RowFilter>(StringComparer.OrdinalIgnoreCase)
             {
                 [Constants.TABLE_CAMPAIGN_MAP_REGIONS] = new RowFilter("campaign_map", new[] { _campaignMapName }),
-                [Constants.TABLE_REGIONS]              = new RowFilter("key", regionsOnThisMap),
                 [Constants.TABLE_REGIONS_TO_PROVINCES] = new RowFilter("region", regionsOnThisMap),
             };
         }

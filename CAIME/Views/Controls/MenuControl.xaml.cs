@@ -86,6 +86,11 @@ namespace CAIME
             _viewModel.RenameCampaignMap();
         }
 
+        private void DatabaseSwatches_Click(object sender, RoutedEventArgs e)
+        {
+            _viewModel.ShowDatabaseSwatches();
+        }
+
         /// <summary>
         /// Export processed pathfinding data (.ppd)
         /// </summary>

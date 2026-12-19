@@ -517,6 +517,55 @@ The **Actions** section in the Sidebar lets you add, rename, and remove Swatches
 
 ---
 
+### Adding Swatches from the Database
+
+Instead of typing names one at a time with **New**, you can pick them from the game's database: **Tools → Database Importer...**. The menu item is available once CAIME has finished reading the database through RPFM.
+
+The window has a tab for each layer whose swatches are named after database rows (Regions, Ground Types, Climates, Attritions and, in Warhammer III and Three Kingdoms, Areas of Interest), with three columns:
+
+```
+  ┌─ Database Importer ─────────────────────────────────────────────────────────────────┐
+  │  [Regions] [Ground types] [Climates] [Attritions]                                   │
+  │                                                                                     │
+  │  In the database (read only)        Changes on OK                In the map now      │
+  │  Filter: [________]                                                                 │
+  │    dense_forest                     + hills                      forest    100 hexes │
+  │    desert          [ Add → ]        + sea_lake (sea)             grassland 100 hexes │
+  │  ✓ grassland       [Add all shown →]− forest 100 hexes           ocean (sea) 0 hexes │
+  │  ✓ hills                              left with none                                │
+  │    mountain                                 [ ← Remove ]                            │
+  │  ✓ ocean (sea)                              [ ← Remove all unused ]                 │
+  │                                     [ Discard ]                                     │
+  │  The map needs only the entries it paints with. After OK: 4 in the map, ...         │
+  │                                                                         [OK][Cancel]│
+  └─────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **In the database** lists every entry the database has for the layer. It is only ever read: nothing in this window changes the database. Entries the map will have after OK are ticked and greyed. Type in **Filter** to narrow the list.
+- **In the map now** lists the map's swatches as they are, with how many hexes each is painted on. One marked *not in the database* has no row for it.
+- **Changes on OK** lists what OK will do: `+` adds a swatch, `−` removes one.
+
+To add swatches, select entries on the left and click **Add →**, or double-click one. **Add all shown →** adds every entry the list shows, so filter first to add a group. To remove swatches, select them on the right and click **← Remove**; **← Remove all unused** removes every swatch no hex is painted with. To change your mind, select changes in the middle and click **Discard**.
+
+Nothing changes until you click **OK**. If any swatch you are removing is painted on the map, CAIME asks first: those hexes are left with none.
+
+> **The map doesn't need everything in the database.** Give it the ground types, climates, attritions and areas of interest it paints with. Regions are the exception: see below.
+
+#### The Regions Tab
+
+The Regions tab lists every region in the game's `regions` table, whichever map it is on, and **highlights** the ones your map's `campaign_map_regions` rows name. Those are the regions the map must have: one swatch for each, and no others. The line under the lists says how far apart the map and `campaign_map_regions` will be after OK; the Regions validator reports each difference as an error. A map region that is not one of them is marked *not in campaign_map_regions for this map*.
+
+- **Colours:** your map's regions are highlighted in gold; other maps' regions are shown in grey-blue.
+- **Hide unassociated:** tick this box, next to the filter, to list only your map's regions. It is off when the window opens.
+- **Add all associated →** adds every highlighted region the map does not have yet. **Add all shown →** is greyed out on this tab, so the rest of the game's regions are never added by accident.
+- **Sea regions:** no pack's table says whether a region is land or sea, so CAIME only knows that for the regions the map already has. Each region you add has a **sea** checkbox in the **Changes on OK** column, unticked by default: tick it on every sea region before clicking OK.
+
+#### The Areas of Interest Tab
+
+In the games that have areas of interest, this tab works like the Regions tab. It lists every row of `campaign_map_areas_of_interest`, whichever map it is for, and highlights your map's own. It also has **Hide unassociated**, **Add all associated →** and a greyed-out **Add all shown →**. An area of interest in the map that is not one of your map's rows is marked *not in campaign_map_areas_of_interest for this map*. Unlike regions, the map needs only the areas of interest it paints with, so the validator does not report missing ones.
+
+---
+
 ### Renaming a Swatch
 
 1. Select the Swatch you want to rename from the **Swatch dropdown**.
@@ -545,7 +594,7 @@ The **Actions** section in the Sidebar lets you add, rename, and remove Swatches
 2. Click **Remove** in the Actions section.
 3. The Swatch is removed from the list.
 
-> **Caution:** Removing a Swatch does not automatically clear the hexes that were painted with it. Use the **Eraser** or paint over those hexes with a different Swatch before removing one, or use **Cleanup** (if available for the active layer) to tidy up unused entries automatically.
+> **Caution:** Removing a Swatch leaves the hexes painted with it with none. Paint over those hexes with a different Swatch before removing one. To tidy up the swatches no hex uses, click **← Remove all unused** in **Tools → Database Importer...** (see [Adding Swatches from the Database](#adding-swatches-from-the-database)).
 
 ---
 

@@ -199,6 +199,11 @@ namespace CAIME.ViewModels
             EditorViewModel.RenameCampaignMap();
         }
 
+        public void ShowDatabaseSwatches()
+        {
+            EditorViewModel.ShowDatabaseSwatches();
+        }
+
         public void ExportPathfindingData()
         {
             _projectManager.ExportProcessedPathfindingData();

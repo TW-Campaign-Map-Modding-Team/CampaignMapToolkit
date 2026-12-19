@@ -161,6 +161,7 @@ The **Process** menu converts your painted layers into the actual binary data fi
 | **Show Logger** | Ctrl+L | Opens the full Logger window with the complete message history |
 | **Border Editor** | Ctrl+B | Opens the dedicated Border Editor tool |
 | **Map Data Editor** | Ctrl+M | Opens the Map Data Editor tool |
+| **Database Importer...** | — | Opens the *Database Importer* window, to add swatches to the map from the database or remove unused ones (see [Adding Swatches from the Database](user-guide-painting-with-swatches.md#adding-swatches-from-the-database)). Available once the database has been read |
 | **Shader Resolution Corrector** | — | Patches the UI-overlay resolution baked into one or two compiled shaders (.fxc). Three Kingdoms projects only |
 | **Import > Layer data** | — | Imports a previously exported layer image back into the project |
 | **Import > map_data.esf** | — | Creates a project from any supported game's `map_data.esf` by rebuilding the `map.hex` it was made from. See [Starting from a map_data.esf](user-guide-modifying-an-existing-map.md#starting-from-a-map_dataesf) |
@@ -373,7 +374,6 @@ The **Actions** section shows buttons that perform operations on the active laye
 | **New** | Creates a new swatch entry for the active layer |
 | **Rename** | Renames the currently selected swatch. A name another swatch on the layer already has is refused |
 | **Remove** | Deletes the currently selected swatch |
-| **Cleanup** | Removes any swatches that are not painted on any hex (cleans up unused entries) |
 
 ---
 

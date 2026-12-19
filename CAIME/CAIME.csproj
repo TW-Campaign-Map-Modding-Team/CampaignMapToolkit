@@ -314,6 +314,7 @@
     <Compile Include="Classes\MapHex\MapHexEditor.cs" />
     <Compile Include="Classes\MapHex\MapHexEditor.AreasOfInterest.cs" />
     <Compile Include="Classes\MapHex\MapHexEditor.GroundTypes.cs" />
+    <Compile Include="Classes\MapHex\DatabaseSwatches.cs" />
     <Compile Include="Classes\MapHex\MapHexEditor.Regions.cs" />
     <Compile Include="Classes\MapHex\CampaignMask.cs" />
     <Compile Include="Classes\MapHex\MapPadding.cs" />
@@ -495,6 +496,7 @@
     <Compile Include="ViewModels\Editor\SidebarViewModel.cs" />
     <Compile Include="ViewModels\MapDataEditor\MapDataEditorViewModel.cs" />
     <Compile Include="ViewModels\MapDataEditor\MapDataSettingsViewModel.cs" />
+    <Compile Include="ViewModels\Windows\DatabaseSwatchesViewModel.cs" />
     <Compile Include="ViewModels\Windows\ImportLayerViewModel.cs" />
     <Compile Include="ViewModels\Windows\RenameCampaignMapViewModel.cs" />
     <Compile Include="ViewModels\Windows\ChooseGameViewModel.cs" />
@@ -588,6 +590,9 @@
     </Compile>
     <Compile Include="Views\Windows\MapHexFile\ChangeSwatchColourWindow.xaml.cs">
       <DependentUpon>ChangeSwatchColourWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Windows\MapHexFile\DatabaseSwatchesWindow.xaml.cs">
+      <DependentUpon>DatabaseSwatchesWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\Windows\MapHexFile\CreateNewSwatchWindow.xaml.cs">
       <DependentUpon>CreateNewSwatchWindow.xaml</DependentUpon>
@@ -854,6 +859,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Views\Windows\MapHexFile\ChangeSwatchColourWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\Windows\MapHexFile\DatabaseSwatchesWindow.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

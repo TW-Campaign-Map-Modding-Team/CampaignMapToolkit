@@ -23,11 +23,24 @@ namespace CAIME
         private DataTable table_campaign_map_playable_areas;
         private DataTable table_regions_to_provinces;
 
+        /// <summary>This campaign map's regions: the <c>regions</c> rows its <c>campaign_map_regions</c> rows name.</summary>
         public List<DBRegion>           CachedRegions;
+
+        /// <summary>
+        /// Every row of the <c>regions</c> table, whichever map it is on. Only the Database Importer
+        /// window lists them; everything else uses <see cref="CachedRegions"/>.
+        /// </summary>
+        public List<DBRegion>           CachedAllRegions;
         public List<DBGroundType>       CachedGroundTypes;
         public List<DBAttrition>        CachedAttritions;
         public List<DBClimate>          CachedClimates;
         public List<DBAreaOfInterest>   CachedAreasOfInterest;
+
+        /// <summary>
+        /// Every row of campaign_map_areas_of_interest, whichever map it is for. Only the Database
+        /// Importer window lists them; everything else uses <see cref="CachedAreasOfInterest"/>.
+        /// </summary>
+        public List<DBAreaOfInterest>   CachedAllAreasOfInterest;
         public List<DBRoad>             CachedRoads;
 
         /// <summary>
@@ -43,10 +56,12 @@ namespace CAIME
         {
             DataSet                     = new DataSet();
             CachedRegions               = new List<DBRegion>();
+            CachedAllRegions            = new List<DBRegion>();
             CachedGroundTypes           = new List<DBGroundType>();
             CachedAttritions            = new List<DBAttrition>();
             CachedClimates              = new List<DBClimate>();
             CachedAreasOfInterest       = new List<DBAreaOfInterest>();
+            CachedAllAreasOfInterest    = new List<DBAreaOfInterest>();
             CachedRoads                 = new List<DBRoad>();
             CachedRegionsToProvinces    = new List<DBRegionToProvince>();
         }
@@ -69,11 +84,13 @@ namespace CAIME
         private void ResetDatabase()
         {
             CachedAreasOfInterest.Clear();
+            CachedAllAreasOfInterest.Clear();
             CachedAttritions.Clear();
             CampaignName = null;
             CachedClimates.Clear();
             CachedGroundTypes.Clear();
             CachedRegions.Clear();
+            CachedAllRegions.Clear();
             CachedRegionsToProvinces.Clear();
             CachedRoads.Clear();
             DataSet.Reset();
@@ -191,11 +208,14 @@ namespace CAIME
 
         public bool HasUnsavedChanges() => false;
 
-        // Only this map's regions. Their order means nothing: the map.hex decides region order, and
-        // everything that needs a region's row finds it by key.
+        // CachedRegions holds only this map's regions, CachedAllRegions every row. Their order means
+        // nothing: the map.hex decides region order, and everything that needs a region's row finds
+        // it by key. is_sea is in no pack's table: it comes from the open map, so a region the map
+        // does not have reads as land.
         private void CacheRegions()
         {
             CachedRegions.Clear();
+            CachedAllRegions.Clear();
 
             // Pharaoh's campaign_map_regions has an index column; no other game's does.
             var hasIndex = table_campaign_map_regions.Columns.Contains("index");
@@ -203,23 +223,27 @@ namespace CAIME
             foreach (DataRow region in table_regions.Rows)
             {
                 var key = region.Field<string>("key");
+
+                // Every map's rows are read now, so a blank colour on another map's row must not throw.
+                var r = (byte)(region.Field<int?>("r") ?? 0);
+                var g = (byte)(region.Field<int?>("g") ?? 0);
+                var b = (byte)(region.Field<int?>("b") ?? 0);
+
                 var campaign_map_region = table_campaign_map_regions.Rows.Find(new[] { _campaignMapName, key });
-                if (campaign_map_region == null)
-                {
-                    continue;
-                }
 
-                var r = (byte)region.Field<int>("r");
-                var g = (byte)region.Field<int>("g");
-                var b = (byte)region.Field<int>("b");
-
-                CachedRegions.Add(new DBRegion()
+                var dbRegion = new DBRegion()
                 {
                     Key     = key,
-                    IsSea   = region.Field<bool>("is_sea"),
+                    IsSea   = region.Field<bool?>("is_sea") ?? false,
                     Colour  = Utility.ToRgba(r, g, b),
-                    Index   = hasIndex ? campaign_map_region.Field<int>("index") - 1 : (int?)null,
-                });
+                    Index   = hasIndex && campaign_map_region != null ? campaign_map_region.Field<int>("index") - 1 : (int?)null,
+                };
+
+                CachedAllRegions.Add(dbRegion);
+                if (campaign_map_region != null)
+                {
+                    CachedRegions.Add(dbRegion);
+                }
             }
         }
 
@@ -315,6 +339,7 @@ namespace CAIME
         private void CacheAreasOfInterest(GameTemplate game)
         {
             CachedAreasOfInterest.Clear();
+            CachedAllAreasOfInterest.Clear();
 
             if (game == GameTemplate.Three_Kingdoms ||
                 game == GameTemplate.Warhammer3)
@@ -322,6 +347,12 @@ namespace CAIME
                 var table_areas_of_interest = GetTable(Constants.TABLE_CAMPAIGN_MAP_AREAS_OF_INTEREST);
                 foreach (DataRow dr in table_areas_of_interest.Rows)
                 {
+                    CachedAllAreasOfInterest.Add(new DBAreaOfInterest()
+                    {
+                        Id = CachedAllAreasOfInterest.Count,
+                        Key = dr.Field<string>("key"),
+                    });
+
                     var campaign_map_name = dr.Field<string>("campaign_map");
                     if (campaign_map_name != _campaignMapName)
                     {

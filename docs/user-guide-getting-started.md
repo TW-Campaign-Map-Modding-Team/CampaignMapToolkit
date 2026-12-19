@@ -351,7 +351,7 @@ Now that you are set up and familiar with the basics, explore the full feature g
 | [Painting with Swatches](user-guide-painting-with-swatches.md) | Swatches in depth, creating custom swatches, managing colours |
 | [Toolbar & Painting Tools](user-guide-toolbar-painting-tools.md) | Each painting tool explained in detail |
 | [Settings & Preferences](user-guide-settings-and-preferences.md) | All Preferences options and what they do |
-| [Tools Menu](user-guide-tools-menu.md) | Logger, Border Editor, Map Data Editor, Shader Resolution Corrector, Import/Export/Validate |
+| [Tools Menu](user-guide-tools-menu.md) | Logger, Border Editor, Map Data Editor, Database Importer, Shader Resolution Corrector, Import/Export/Validate |
 | [Modifying an Existing Map](user-guide-modifying-an-existing-map.md) | Loading, editing, and re-exporting an existing map |
 | [Processing & Exporting](user-guide-processing-and-exporting.md) | All Process menu export steps explained in detail |
 | [Annex: The Assembly Kit](user-guide-assembly-kit.md) | Legacy and advanced: the Assembly Kit path, Assembly Kit Integration, and Dave |

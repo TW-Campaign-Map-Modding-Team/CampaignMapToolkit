@@ -371,6 +371,26 @@ namespace CAIME
             }
         }
 
+        /// <summary>
+        /// Opens the Database Importer window, which adds swatches to the map from the database and
+        /// removes the map's own. It needs the database read.
+        /// </summary>
+        public void ShowDatabaseSwatches()
+        {
+            if (AppStateContext.Instance.IsDatabaseStepEnabled == false)
+            {
+                return;
+            }
+
+            var viewModel = new DatabaseSwatchesViewModel(project, SidebarViewModel.LayersVM.GetLayers());
+            var window    = new DatabaseSwatchesWindow(viewModel)
+            {
+                Owner = Application.Current.MainWindow,
+            };
+
+            window.ShowDialog();
+        }
+
         public void ExitApplication()
         {
             if (CanExit())
