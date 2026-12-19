@@ -121,7 +121,7 @@ namespace CAIME.Exporters
             }
             catch (InvalidOperationException ex)
             {
-                LoggerViewModel.Log($"{outputFileName} was not processed: {ex.Message}", LogLevel.ErrorMessageBox);
+                LoggerViewModel.Log($"{outputFileName} was not processed: {ex.Message}{project.SkippedModExplanation}", LogLevel.ErrorMessageBox);
                 return false;
             }
 
