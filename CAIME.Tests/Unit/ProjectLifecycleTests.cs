@@ -439,6 +439,26 @@ namespace CAIME.Tests.Unit
             }
         }
 
+        [TestMethod]
+        public void SkippedMod_IsNamedInTheExplanation_UntilTheDatabaseIsUnloaded()
+        {
+            var project = OpenNewProject();
+            var tables  = new Dictionary<string, Rpfm.RpfmTable>();
+            foreach (var table in Rpfm.DatabaseTableProvider.GetRequiredTables(project.Game))
+            {
+                tables[table] = new Rpfm.RpfmTable(new XmlSchema(new List<XmlSchemaField>()), new XDocument(new XElement("dataroot")));
+            }
+
+            Assert.IsTrue(project.LoadDatabase(tables), "Precondition: the empty tables should load.");
+            Assert.AreEqual(string.Empty, project.SkippedModExplanation, "A database read with its mod has nothing to explain.");
+
+            Assert.IsTrue(project.LoadDatabase(tables, "my_mod.pack"));
+            StringAssert.Contains(project.SkippedModExplanation, "my_mod.pack");
+
+            project.UnloadDatabase();
+            Assert.AreEqual(string.Empty, project.SkippedModExplanation, "A database read again starts without the last read's mod problem.");
+        }
+
         private string CreateMap()
         {
             MapHexFile.CreateMapHex(_dir, "map", "warhammer3", "test_campaign", 8, 6, 0x14);

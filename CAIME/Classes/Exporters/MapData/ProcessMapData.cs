@@ -38,7 +38,9 @@ namespace CAIME.Exporters
             // ArgumentException: a game with no writer, a map too small to build, or a name that is not ASCII.
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
-                LoggerViewModel.Log($"map_data.esf was not processed: {ex.Message}", LogLevel.ErrorMessageBox);
+                // InvalidOperationException: the map's playable area row is missing or has no maxx.
+                var skippedMod = ex is InvalidOperationException ? project.SkippedModExplanation : string.Empty;
+                LoggerViewModel.Log($"map_data.esf was not processed: {ex.Message}{skippedMod}", LogLevel.ErrorMessageBox);
                 return false;
             }
 

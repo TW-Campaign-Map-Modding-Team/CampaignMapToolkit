@@ -112,6 +112,20 @@ namespace CAIME
 
         public bool IsDatabaseLoaded => RpfmTables != null;
 
+        /// <summary>
+        /// The project's mod when its database was read without it because RPFM could not find or
+        /// read it; null otherwise. Rows the mod adds or overrides are then missing from the database.
+        /// </summary>
+        public string SkippedModPackName { get; private set; }
+
+        /// <summary>
+        /// What to add to an error about a row the database lacks: the project's mod, when it was
+        /// left out of the read and so is likely why the row is missing; empty otherwise.
+        /// </summary>
+        public string SkippedModExplanation => SkippedModPackName == null
+            ? string.Empty
+            : $"\nMod pack not found: {SkippedModPackName}\nCheck the name in Settings > RPFM Workflow.";
+
         public string MapName
         {
             get
@@ -187,12 +201,13 @@ namespace CAIME
         /// Loads the database from <paramref name="tables"/>, read through RPFM. Returns false, leaving
         /// the project without a database, when they can't be loaded.
         /// </summary>
-        public bool LoadDatabase(IReadOnlyDictionary<string, Rpfm.RpfmTable> tables)
+        public bool LoadDatabase(IReadOnlyDictionary<string, Rpfm.RpfmTable> tables, string skippedModPackName = null)
         {
             try
             {
                 Database.Initialise(Game, MapHexFile, tables);
                 RpfmTables = tables;
+                SkippedModPackName = skippedModPackName;
                 return true;
             }
             catch (Exception ex)
@@ -211,6 +226,7 @@ namespace CAIME
         public void UnloadDatabase()
         {
             RpfmTables = null;
+            SkippedModPackName = null;
             Database.ShutDown();
         }
 
@@ -735,15 +751,15 @@ namespace CAIME
                 }
 
                 return dispatcher == null
-                    ? FinishReadingDatabase(project, readNumber, tables, failure)
-                    : dispatcher.Invoke(() => FinishReadingDatabase(project, readNumber, tables, failure));
+                    ? FinishReadingDatabase(project, readNumber, tables, failure, session.SkippedModPackName)
+                    : dispatcher.Invoke(() => FinishReadingDatabase(project, readNumber, tables, failure, session.SkippedModPackName));
             });
 
             _lastRpfmRead     = _databaseRead;
             _lastRpfmReadStop = stop;
         }
 
-        private bool FinishReadingDatabase(Project project, int readNumber, IReadOnlyDictionary<string, Rpfm.RpfmTable> tables, Exception failure)
+        private bool FinishReadingDatabase(Project project, int readNumber, IReadOnlyDictionary<string, Rpfm.RpfmTable> tables, Exception failure, string skippedModPackName)
         {
             // Closed, replaced by another project, or read again while its tables were read.
             if (Project != project || readNumber != _databaseReadsStarted)
@@ -759,7 +775,7 @@ namespace CAIME
                 return false;
             }
 
-            if (!project.LoadDatabase(tables))
+            if (!project.LoadDatabase(tables, skippedModPackName))
             {
                 return false;
             }

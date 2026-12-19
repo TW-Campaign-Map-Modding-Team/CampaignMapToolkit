@@ -285,10 +285,10 @@ You do not normally need to open or edit this file manually — CAIME manages it
   RPFM read the game's packs from the game folder set in its settings and one of the tables CAIME needs wasn't in them. Check that the folder points at the game's actual, complete install.
 
 - **"campaign_map_playable_areas has no row for &lt;map&gt;" when processing `map_data.esf`.**
-  `map_data.esf` is built from your map's row in `campaign_map_playable_areas`, and neither your mod nor the game has one. Add one for the map to your mod. Its `index` and `maxx` go into the map data (and, for Rome 2, its `maxy`); the game also reads the row itself, so fill in its other columns as the game expects.
+  `map_data.esf` is built from your map's row in `campaign_map_playable_areas`, and neither your mod nor the game has one. If the project's mod could not be found or read, the error also says "Mod pack not found": the row is probably in the mod, so fix its name first. Otherwise add one for the map to your mod. Its `index` and `maxx` go into the map data (and, for Rome 2, its `maxy`); the game also reads the row itself, so fill in its other columns as the game expects.
 
-- **"RPFM found no mod named &lt;name&gt;" in the log.**
-  RPFM looked for that `.pack` in the game's `data` folder and its Steam Workshop folder and didn't find it, so the project opened without it. Check the name in **Settings > RPFM Workflow** — it must match the file name exactly, capitalisation included — and that the mod is installed or subscribed.
+- **"Mod pack not found: &lt;name&gt;" error when opening a project.**
+  RPFM looked for that `.pack` in the game's `data` folder and its Steam Workshop folder and didn't find it, so the database was read without it and the project opened without its rows. A mod that was renamed (a new `_rev.2` suffix, say) is the usual cause. The same message appears each time the database is read again (after changing the mod or RPFM path, or renaming the map). Check the name in **Settings > RPFM Workflow** — it must match the file name exactly, capitalisation included — and that the mod is installed or subscribed.
 
 - **I want this project to use a mod, but nothing ever asks me for one.**
   That's expected — the mod is optional and never prompted for automatically. Set it yourself via **Settings > RPFM Workflow** in the menu bar (only enabled while a project is open).

@@ -15,7 +15,7 @@ namespace CAIME.Rpfm
     ///
     /// RPFM finds the game's packs through its install folder, and the mod by name in the game's
     /// data or Workshop folder. The mod is optional: a project with none reads the game alone, and
-    /// a mod RPFM can't find or read is skipped with a warning.
+    /// a mod RPFM can't find or read is skipped with an error (see <see cref="SkippedModPackName"/>).
     /// </summary>
     public sealed class RpfmWorkflowSession
     {
@@ -24,6 +24,13 @@ namespace CAIME.Rpfm
         private readonly string                 _rpfmFolder;
         private readonly string                 _campaignMapName;
         private readonly IReadOnlyDictionary<string, bool> _regionIsSeaByKey;
+
+        /// <summary>
+        /// The project's mod when <see cref="Prepare"/> had to leave it out because RPFM could not find
+        /// or read it, so the tables lack every row it adds or overrides; null when it was read, or
+        /// there is none. Set by <see cref="Prepare"/>, so read it after that.
+        /// </summary>
+        public string SkippedModPackName { get; private set; }
 
         /// <param name="modPackName">
         /// The .pack file name of the project's mod. Optional - pass null when the project has none
@@ -130,9 +137,9 @@ namespace CAIME.Rpfm
                 if (!loaded.Contains(_modPackName))
                 {
                     LoggerViewModel.Log(
-                        $"RPFM workflow: RPFM found no mod named {_modPackName} in the game's data folder or its Steam " +
-                        "Workshop folder - skipping it. Check the name (including its capitalisation) via Settings > " +
-                        "RPFM Workflow, and that the mod is installed.", LogLevel.Warning);
+                        $"Mod pack not found: {_modPackName}\nCheck the name in Settings > RPFM Workflow.",
+                        LogLevel.ErrorMessageBox);
+                    SkippedModPackName = _modPackName;
                     return Array.Empty<TableFragment>();
                 }
 
@@ -148,7 +155,8 @@ namespace CAIME.Rpfm
             // A stopped read is not a mod that could not be read.
             catch (Exception ex) when (!(ex is OperationCanceledException))
             {
-                LoggerViewModel.Log($"RPFM workflow: could not read the mods - {ex.Message}. Skipping them.", LogLevel.Warning);
+                LoggerViewModel.Log($"Mod pack cannot be read: {_modPackName}\n{ex.Message}", LogLevel.ErrorMessageBox);
+                SkippedModPackName = _modPackName;
                 return Array.Empty<TableFragment>();
             }
         }
