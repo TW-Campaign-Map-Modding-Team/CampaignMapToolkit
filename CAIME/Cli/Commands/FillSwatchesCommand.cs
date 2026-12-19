@@ -89,7 +89,7 @@ namespace CAIME
             if (session.Project.IsDatabaseLoaded == false)
             {
                 CliConsole.Error($"The {session.Project.Game} database isn't loaded, so there is nothing to fill from. " +
-                                 "Check the RPFM path: config get rpfm-path");
+                                 "Check where it is read from: config get assembly-kit-integration rpfm-path assembly-kit-path");
                 return CliConsole.ExitProcessingError;
             }
 
@@ -207,8 +207,7 @@ namespace CAIME
             help.AppendLine("  campaign_map_regions; ground types, climates and attritions are game-wide.");
             help.AppendLine("  No pack's table says whether a region is sea, so a new region is added as");
             help.AppendLine("  land unless --sea is given: add sea regions in a run of their own.");
-            help.AppendLine("  Needs the game's database, read through RPFM. Swatches the map already has");
-            help.AppendLine("  are left alone.");
+            help.AppendLine("  Needs the game's database. Swatches the map already has are left alone.");
         }
 
         protected override void DescribeExamples(StringBuilder help)

@@ -118,8 +118,9 @@ namespace CAIME
             }
         }
 
-        // Assembly Kit Integration: Map Data and Dynamic Resources run the Assembly Kit's own builder
-        // instead of CAIME's writers.
+        // Assembly Kit Integration: the database is read from the Assembly Kit instead of through
+        // RPFM, and Map Data and Dynamic Resources run the Assembly Kit's own builder instead of
+        // CAIME's writers.
         private bool bAssemblyKitIntegration;
         public bool IsAssemblyKitIntegrationEnabled
         {
@@ -223,7 +224,16 @@ namespace CAIME
                 return false;
             }
 
-            if (string.IsNullOrWhiteSpace(RpfmPath))
+            if (IsAssemblyKitIntegrationEnabled && string.IsNullOrWhiteSpace(AssKitPath))
+            {
+                var msg = "Please, provide a path to the assembly_kit folder! With Assembly Kit Integration on, CAIME reads the " +
+                          "database from the Assembly Kit.";
+                LoggerViewModel.Log(msg, LogLevel.Warning);
+                MessageBox.Show(msg, "Missing Assembly Kit path");
+                return false;
+            }
+
+            if (!IsAssemblyKitIntegrationEnabled && string.IsNullOrWhiteSpace(RpfmPath))
             {
                 var msg = "Please, provide a path to the RPFM folder! CAIME reads the database through RPFM.";
                 LoggerViewModel.Log(msg, LogLevel.Warning);
@@ -232,7 +242,7 @@ namespace CAIME
             }
 
             // Never store an invalid RPFM installation path.
-            if (!ValidateRpfmPath(RpfmPath, out var rpfmError))
+            if (!string.IsNullOrWhiteSpace(RpfmPath) && !ValidateRpfmPath(RpfmPath, out var rpfmError))
             {
                 RpfmPath = null;
                 var msg = $"The provided RPFM installation path is not valid and was not saved.\n\n{rpfmError}\n\n" +
@@ -416,6 +426,18 @@ namespace CAIME
         public string GetAssKitPath(GameTemplate game)
         {
             return asskitDirs[(int)game];
+        }
+
+        /// <summary>
+        /// The settings that decide where the database is read from, as one string that changes when
+        /// any of them does: the Assembly Kit paths with Assembly Kit Integration on, the RPFM path
+        /// otherwise.
+        /// </summary>
+        public string GetDatabaseLocation()
+        {
+            return IsAssemblyKitIntegrationEnabled
+                ? "Assembly Kit|" + string.Join("|", asskitDirs)
+                : "RPFM|" + RpfmPath;
         }
 
         /// <summary>

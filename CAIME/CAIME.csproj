@@ -283,6 +283,7 @@
     <Compile Include="Classes\Common\AutoSavesManager.cs" />
     <Compile Include="Classes\Common\HexGridUtility.cs" />
     <Compile Include="Classes\Common\CaimeMetadata.cs" />
+    <Compile Include="Classes\Common\AssemblyKit\AssemblyKitDatabaseReader.cs" />
     <Compile Include="Classes\Common\Rpfm\DatabaseTableConverter.cs" />
     <Compile Include="Classes\Common\Rpfm\DatabaseTableProvider.cs" />
     <Compile Include="Classes\Common\Rpfm\GameMappingProvider.cs" />
@@ -401,6 +402,7 @@
     <Compile Include="Models\BorderEditor\BorderPart.cs" />
     <Compile Include="Models\BorderEditor\BorderPoint.cs" />
     <Compile Include="Models\BorderEditor\Shapes.cs" />
+    <Compile Include="Models\Database\DatabaseTable.cs" />
     <Compile Include="Models\Database\DBAreaOfInterest.cs" />
     <Compile Include="Models\Database\DBAttrition.cs" />
     <Compile Include="Models\Database\DBClimate.cs" />

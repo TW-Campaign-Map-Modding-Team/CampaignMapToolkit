@@ -8,7 +8,7 @@ Creating a brand-new campaign map in CAIME is a two-part process, similar to sta
 **Part 1 — In RPFM, in your mod's pack:** You add your new map's rows to the database tables, so that CAIME (and eventually the game itself) knows which regions, roads, and other game data belong to it.  
 **Part 2 — Inside CAIME:** You create an empty canvas — the **map file** — and give it a name, a target game, and a size, and tell CAIME which mod holds its rows. CAIME reads the database through RPFM each time the map opens, from the game's own packs with your mod layered over them. You then add the map's swatches (its regions, ground types, climates and so on), with their names taken from the database.
 
-> **Using Dave?** CAIME doesn't read the Assembly Kit's database, so rows made in Dave only reach CAIME once they are in your mod's pack. See [Annex: The Assembly Kit](user-guide-assembly-kit.md#5-dave-and-the-assembly-kits-database).
+> **Using Dave?** CAIME reads the Assembly Kit's database only with **Assembly Kit Integration** on; otherwise rows made in Dave only reach CAIME once they are in your mod's pack. See [Annex: The Assembly Kit](user-guide-assembly-kit.md#5-dave-and-the-assembly-kits-database).
 
 ---
 

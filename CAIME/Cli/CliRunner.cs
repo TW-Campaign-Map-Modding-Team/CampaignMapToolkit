@@ -414,7 +414,7 @@ namespace CAIME
                 return true;
             }
 
-            WriteError($"The map's database was not read through RPFM, and these tasks need it: {string.Join(", ", needingDatabase)}. " +
+            WriteError($"The map's database was not read, and these tasks need it: {string.Join(", ", needingDatabase)}. " +
                        "See the messages above for details.");
             projectManager.CloseProject();
             return false;
@@ -546,8 +546,8 @@ namespace CAIME
             sb.AppendLine("    Set either before running 'process' - in the GUI (Settings > Preferences) or");
             sb.AppendLine("    with 'config set'.");
             sb.AppendLine("  - --map-data, --pathfinding, --lookup, --regions, --attritions, --climates and");
-            sb.AppendLine("    --ground-types need the project's database, read through RPFM, whose path is set");
-            sb.AppendLine("    the same way.");
+            sb.AppendLine("    --ground-types need the project's database, read through RPFM, or from the");
+            sb.AppendLine("    Assembly Kit with assembly-kit-integration on; set their paths the same way.");
             sb.AppendLine("  - Commands that edit a map save it in place unless --output is given.");
             sb.AppendLine("  - Hexes are given as x,y - the X and Y the editor's status bar shows.");
             sb.AppendLine();

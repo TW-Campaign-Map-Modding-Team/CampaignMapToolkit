@@ -40,7 +40,7 @@ namespace CAIME
             new Setting
             {
                 Key         = "rpfm-path",
-                Description = "RPFM installation folder, which the database is read through.",
+                Description = "RPFM installation folder, which the database is read\nthrough unless assembly-kit-integration is on.",
                 Read        = _ => Preferences.RpfmPath,
                 Normalise   = TryRpfmFolder,
                 Write       = (_, value) => Preferences.RpfmPath = value,
@@ -113,7 +113,7 @@ namespace CAIME
             new Setting
             {
                 Key         = "assembly-kit-integration",
-                Description = "Run the Assembly Kit's builder for Map Data and\nDynamic Resources: true or false.",
+                Description = "Read the database from the Assembly Kit, not RPFM,\nand run its builder for Map Data and Dynamic\nResources: true or false.",
                 Read        = _ => FormatBool(Preferences.IsAssemblyKitIntegrationEnabled),
                 Normalise   = TryBool,
                 Write       = (_, value) => Preferences.IsAssemblyKitIntegrationEnabled = value == "true",

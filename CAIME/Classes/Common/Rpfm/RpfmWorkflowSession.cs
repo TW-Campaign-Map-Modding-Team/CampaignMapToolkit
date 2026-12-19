@@ -32,7 +32,7 @@ namespace CAIME.Rpfm
         /// <param name="mapHex">
         /// The project's already-loaded map. Its campaign map name decides which regions the region
         /// tables keep, and its land and sea regions are the source of "regions.is_sea" (see
-        /// <see cref="RestrictRegionsToThisMap"/> and <see cref="BuildRegionSeaStatus"/>).
+        /// <see cref="RestrictRegionsToThisMap"/> and <see cref="MapHexFile.GetIsSeaByRegion"/>).
         /// </param>
         public RpfmWorkflowSession(GameTemplate game, string rpfmFolder, string modPackName, MapHexFile mapHex)
         {
@@ -45,7 +45,7 @@ namespace CAIME.Rpfm
             _modPackName     = modPackName;
             _rpfmFolder      = rpfmFolder;
             _campaignMapName = mapHex.CampaignMapName;
-            _regionIsSeaByKey = BuildRegionSeaStatus(mapHex);
+            _regionIsSeaByKey = mapHex.GetIsSeaByRegion();
         }
 
         /// <summary>
@@ -54,7 +54,7 @@ namespace CAIME.Rpfm
         /// <see cref="OperationCanceledException"/> once <paramref name="stop"/> is cancelled: the
         /// read then ends at its next request to RPFM, closing its session.
         /// </summary>
-        public IReadOnlyDictionary<string, RpfmTable> Prepare(CancellationToken stop = default)
+        public IReadOnlyDictionary<string, DatabaseTable> Prepare(CancellationToken stop = default)
         {
             ValidatePreconditions();
 
@@ -197,11 +197,11 @@ namespace CAIME.Rpfm
 
         // Merges each table's fragments into one document under RPFM's schema for it,
         // keeping only the rows rowFilters selects for the tables it covers.
-        private Dictionary<string, RpfmTable> MergeTables(
+        private Dictionary<string, DatabaseTable> MergeTables(
             RpfmService rpfm, IReadOnlyList<string> tables, Dictionary<string, List<TableFragment>> fragmentsByTable,
             IReadOnlyDictionary<string, RowFilter> rowFilters)
         {
-            var merged = new Dictionary<string, RpfmTable>(StringComparer.OrdinalIgnoreCase);
+            var merged = new Dictionary<string, DatabaseTable>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var table in tables)
             {
@@ -215,7 +215,7 @@ namespace CAIME.Rpfm
                 // The fragment's own file name decides merge order when two sources define the same
                 // primary key - the same rule the game uses to combine table fragments across packs.
                 rowFilters.TryGetValue(table, out var rowFilter);
-                merged[table] = new RpfmTable(schema, DatabaseTableConverter.MergeFragments(
+                merged[table] = new DatabaseTable(schema, DatabaseTableConverter.MergeFragments(
                     fragmentsByTable[table], table, booleanColumns, colourColumns, primaryKeyColumns, schema.Fields, _regionIsSeaByKey, rowFilter));
             }
 
@@ -223,44 +223,13 @@ namespace CAIME.Rpfm
         }
 
         // "regions.is_sea", which tells land regions from sea, is in no pack's table; it is filled in
-        // from the open map (see BuildRegionSeaStatus).
+        // from the open map (see MapHexFile.GetIsSeaByRegion).
         private static IEnumerable<XmlSchemaField> FieldsNoPackCarries(string table)
         {
             if (string.Equals(table, Constants.TABLE_REGIONS, StringComparison.OrdinalIgnoreCase))
             {
                 yield return XmlSchema.CreateField("is_sea", XmlSchemaFieldType.YesNo, false, "0");
             }
-        }
-
-        // Which regions this map treats as sea; no pack's table has "regions.is_sea", so the open map is the source.
-        private static IReadOnlyDictionary<string, bool> BuildRegionSeaStatus(MapHexFile mapHex)
-        {
-            var result = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var region in mapHex.LandRegions ?? Enumerable.Empty<string>())
-            {
-                result[region] = false;
-            }
-
-            foreach (var region in mapHex.SeaRegions ?? Enumerable.Empty<string>())
-            {
-                result[region] = true;
-            }
-
-            return result;
-        }
-    }
-
-    /// <summary>A database table read through RPFM: its schema, and its records as data XML.</summary>
-    public sealed class RpfmTable
-    {
-        public XmlSchema Schema { get; }
-        public XDocument Rows   { get; }
-
-        public RpfmTable(XmlSchema schema, XDocument rows)
-        {
-            Schema  = schema;
-            Rows    = rows;
         }
     }
 }

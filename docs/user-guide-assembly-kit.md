@@ -11,10 +11,10 @@ The **Assembly Kit** is Creative Assembly's official modding toolset, shipped wi
 | Use | What it needs | Section |
 |---|---|---|
 | A fallback place for processed files, when no **Output folder** is set | The **Assembly kit path** | [Output fallback](#3-output-fallback-working_data) |
-| **Assembly Kit Integration**: build `map_data.esf` and `dynamic_resources.esf` with the Assembly Kit's own builder | The **Assembly kit path** | [Assembly Kit Integration](#4-assembly-kit-integration) |
+| **Assembly Kit Integration**: read the database from the Assembly Kit instead of through RPFM, and build `map_data.esf` and `dynamic_resources.esf` with the Assembly Kit's own builder | The **Assembly kit path** | [Assembly Kit Integration](#4-assembly-kit-integration) |
 | A source of raw map files (`map.hex`, `trees.png`, ...) for templates | Nothing in CAIME; you copy the files | [Creating and Sharing Map Templates](user-guide-creating-a-template.md) |
 
-CAIME never reads the Assembly Kit's database. The only thing it ever writes into the Assembly Kit is processed files, and only under the output fallback.
+CAIME reads the Assembly Kit's database only with **Assembly Kit Integration** on. The only thing it ever writes into the Assembly Kit is processed files, and only under the output fallback.
 
 ---
 
@@ -66,11 +66,15 @@ Preferences won't **Save** with neither an **Output folder** nor an **Assembly k
 
 ## 4. Assembly Kit Integration
 
-An optional add-on, **Disabled** by default. Normally CAIME writes `map_data.esf` and `dynamic_resources.esf` itself. When **Assembly Kit Integration** is **Enabled** in **Settings > Preferences**, **Process → Map Data** and **Process → Dynamic Resources** run the Assembly Kit's own builder instead, through the `MapDataBuilder` tool that ships with CAIME. Use it to compare CAIME's output with Creative Assembly's, or as a fallback if CAIME's writer rejects a map.
+An optional add-on, **Disabled** by default. Normally CAIME reads the database through RPFM and writes `map_data.esf` and `dynamic_resources.esf` itself. When **Assembly Kit Integration** is **Enabled** in **Settings > Preferences**, CAIME works from the Assembly Kit instead:
 
-- **It needs the Assembly kit path** for the project's game (see [Section 2](#2-setting-the-assembly-kit-path)). Only the Assembly Kit's `binaries` are used.
-- **It needs the database read through RPFM**, as normal processing does. CAIME writes the tables the builder reads to a temporary folder, made from your map's first row in `campaign_map_playable_areas`. It copies your saved `map.hex` there too, and, for Dynamic Resources, `dynamic_resources.png` and `dynamic_resources_database.xml` from the project folder. Nothing in the Assembly Kit is changed, and your project can be saved anywhere.
+- **The database is read from the Assembly Kit**, from the tables Dave exports to `raw_data\db` (each table's `TWaD_` schema file and its data file), and nothing is read through RPFM. The project's mod, set under **Settings > RPFM Workflow**, is not read; the Logger says so when the project has one. Whether a region is land or sea still comes from your map, as it does with RPFM, not from the `is_sea` column of the Assembly Kit's `regions` table.
+- **Process → Map Data** and **Process → Dynamic Resources** run the Assembly Kit's own builder, through the `MapDataBuilder` tool that ships with CAIME. CAIME writes the tables the builder reads to a temporary folder, made from your map's first row in `campaign_map_playable_areas`. It copies your saved `map.hex` there too, and, for Dynamic Resources, `dynamic_resources.png` and `dynamic_resources_database.xml` from the project folder. Nothing in the Assembly Kit is changed, and your project can be saved anywhere.
+- **It needs the Assembly kit path** for the project's game (see [Section 2](#2-setting-the-assembly-kit-path)). The RPFM path is not needed.
+- The other processing steps, such as Pathfinding and Lookup, are CAIME's own as always, but use the database read from the Assembly Kit.
 - The result goes to the same place as CAIME's own output.
+
+Switching **Assembly Kit Integration** on or off, or changing an Assembly kit path while it is on, reads the open project's database again.
 
 The builder's own messages, and its log files, appear in the Logger.
 
@@ -78,9 +82,9 @@ The builder's own messages, and its log files, appear in the Logger.
 
 ## 5. Dave and the Assembly Kit's Database
 
-**Dave** is the Assembly Kit's database editor. CAIME doesn't read the Assembly Kit's database, so rows you add or change in Dave don't reach CAIME on their own. CAIME sees them only once they are in your mod's pack, which it reads through RPFM.
+**Dave** is the Assembly Kit's database editor. With **Assembly Kit Integration** on, CAIME reads the tables Dave exports to `raw_data\db`: make your change in Dave, export the tables, and reload the map in CAIME (**File → Reload**, `Ctrl + R`).
 
-The other guides describe database changes in RPFM, made directly in your mod's pack. If you prefer Dave, make the change there, get it into your mod's pack, and then reload the map in CAIME (**File → Reload**, `Ctrl + R`).
+With it off, CAIME reads the database through RPFM, so rows you add or change in Dave don't reach CAIME until they are in your mod's pack. The other guides describe database changes in RPFM, made directly in your mod's pack.
 
 ---
 
@@ -91,6 +95,12 @@ The other guides describe database changes in RPFM, made directly in your mod's 
 
 - **"No output folder, and no assembly kit path for *&lt;game&gt;*, is configured." when processing.**
   The project's game has no Assembly kit path, and no **Output folder** is set. Set an **Output folder** in **Settings > Preferences**.
+
+- **"Please, provide a path to the assembly_kit folder!" — Save button does nothing.**
+  **Assembly Kit Integration** is on, and the selected **Base game** has no **Assembly kit path**. Set one, or turn Assembly Kit Integration off.
+
+- **"Reading the database from the Assembly Kit failed: The Assembly Kit has no *&lt;table&gt;* table ..."**
+  The table's file is missing from the Assembly Kit's `raw_data\db`. Export it from Dave, then reload the map.
 
 - **I switched games and the Assembly kit path changed.**
   This is by design: CAIME stores a separate path for each game, and the field shows the path for whichever **Base game** is selected.

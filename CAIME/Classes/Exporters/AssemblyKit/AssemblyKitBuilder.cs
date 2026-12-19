@@ -10,8 +10,8 @@ namespace CAIME.Exporters
     /// Assembly Kit Integration: builds map_data.esf or dynamic_resources.esf with the Assembly Kit's
     /// own data builder, run by MapDataBuilder, in place of CAIME's writers. The builder works in a
     /// staging folder of CAIME's own holding the saved project files and the tables
-    /// <see cref="MapDataBuilderTables"/> makes from the project's database, so only the Assembly
-    /// Kit's binaries are used.
+    /// <see cref="MapDataBuilderTables"/> makes from the project's database, which Assembly Kit
+    /// Integration reads from the Assembly Kit too (see <see cref="AssemblyKit.AssemblyKitDatabaseReader"/>).
     /// </summary>
     internal static class AssemblyKitBuilder
     {
@@ -60,10 +60,10 @@ namespace CAIME.Exporters
                 return false;
             }
 
-            if (project.RpfmTables == null)
+            if (project.DatabaseTables == null)
             {
-                LoggerViewModel.Log($"{outputFileName} was not processed: the project's database was not read through RPFM. " +
-                                    "Set the RPFM path in Settings > Preferences and reopen the project.", LogLevel.ErrorMessageBox);
+                LoggerViewModel.Log($"{outputFileName} was not processed: the project's database was not read from the Assembly Kit. " +
+                                    "See the messages above for why, then reopen the project.", LogLevel.ErrorMessageBox);
                 return false;
             }
 
@@ -117,7 +117,7 @@ namespace CAIME.Exporters
             try
             {
                 MapDataBuilderTables.Write(MapDataBuilderTables.Build(project.MapName, project.MapWidth, project.MapHeight,
-                    project.RpfmTables[Constants.TABLE_CAMPAIGN_MAP_PLAYABLE_AREAS].Rows), stagingPath);
+                    project.DatabaseTables[Constants.TABLE_CAMPAIGN_MAP_PLAYABLE_AREAS].Rows), stagingPath);
             }
             catch (InvalidOperationException ex)
             {

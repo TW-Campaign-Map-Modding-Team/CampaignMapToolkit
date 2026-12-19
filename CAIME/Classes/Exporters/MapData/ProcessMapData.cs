@@ -12,7 +12,7 @@ namespace CAIME.Exporters
         /// </summary>
         public static bool Process(Project project, string outputPath)
         {
-            if (project.RpfmTables == null)
+            if (project.DatabaseTables == null)
             {
                 LoggerViewModel.Log("map_data.esf was not processed: the project's database was not read through RPFM. " +
                                     "Set the RPFM path in Settings > Preferences and reopen the project.", LogLevel.ErrorMessageBox);
@@ -32,7 +32,7 @@ namespace CAIME.Exporters
             byte[] mapData;
             try
             {
-                var theatre = MapDataWriter.ReadTheatre(project.Game, project.MapName, project.RpfmTables[Constants.TABLE_CAMPAIGN_MAP_PLAYABLE_AREAS].Rows);
+                var theatre = MapDataWriter.ReadTheatre(project.Game, project.MapName, project.DatabaseTables[Constants.TABLE_CAMPAIGN_MAP_PLAYABLE_AREAS].Rows);
                 mapData     = MapDataWriter.Write(project.Game, map, theatre, (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds());
             }
             // ArgumentException: a game with no writer, a map too small to build, or a name that is not ASCII.

@@ -106,11 +106,12 @@ namespace CAIME
         public DatabaseViewModel    Database        { get; private set; }
         public ColourTable          ColourTable     { get; private set; }
 
-        // The database tables read through RPFM, by table name; null until they have been read and
-        // loaded (see LoadDatabase), and for good when no RPFM path is configured.
-        public IReadOnlyDictionary<string, Rpfm.RpfmTable> RpfmTables { get; private set; }
+        // The database tables, read through RPFM or from the Assembly Kit, by table name; null until
+        // they have been read and loaded (see LoadDatabase), and for good when there is nowhere to
+        // read them from.
+        public IReadOnlyDictionary<string, DatabaseTable> DatabaseTables { get; private set; }
 
-        public bool IsDatabaseLoaded => RpfmTables != null;
+        public bool IsDatabaseLoaded => DatabaseTables != null;
 
         public string MapName
         {
@@ -159,8 +160,8 @@ namespace CAIME
         }
 
         /// <summary>
-        /// Opens the map, ready to view and edit, without its database: that is read through RPFM
-        /// afterwards (see <see cref="ProjectManager"/>) and handed to <see cref="LoadDatabase"/>.
+        /// Opens the map, ready to view and edit, without its database: that is read afterwards (see
+        /// <see cref="ProjectManager"/>) and handed to <see cref="LoadDatabase"/>.
         /// </summary>
         public bool Open(string filename)
         {
@@ -184,15 +185,15 @@ namespace CAIME
         }
 
         /// <summary>
-        /// Loads the database from <paramref name="tables"/>, read through RPFM. Returns false, leaving
+        /// Loads the database from <paramref name="tables"/>. Returns false, leaving
         /// the project without a database, when they can't be loaded.
         /// </summary>
-        public bool LoadDatabase(IReadOnlyDictionary<string, Rpfm.RpfmTable> tables)
+        public bool LoadDatabase(IReadOnlyDictionary<string, DatabaseTable> tables)
         {
             try
             {
                 Database.Initialise(Game, MapHexFile, tables);
-                RpfmTables = tables;
+                DatabaseTables = tables;
                 return true;
             }
             catch (Exception ex)
@@ -210,7 +211,7 @@ namespace CAIME
         /// <summary>Leaves the project without a database until <see cref="LoadDatabase"/> is called again.</summary>
         public void UnloadDatabase()
         {
-            RpfmTables = null;
+            DatabaseTables = null;
             Database.ShutDown();
         }
 
@@ -306,12 +307,12 @@ namespace CAIME
         // Its result says whether the tables were loaded into the project.
         private Task<bool> _databaseRead;
 
-        // The last read started through RPFM, kept until the next one has waited for it to end, and
-        // the means to stop it. Two reads must never run at once: they would share one rpfm_server,
+        // The last database read started, kept until the next one has waited for it to end, and the
+        // means to stop it. Two reads must never run at once: they would share one rpfm_server,
         // so a read for a new RPFM path would join the old path's server, and one starting as the
         // other ended could join a server that is shutting down.
-        private Task<bool>              _lastRpfmRead;
-        private CancellationTokenSource _lastRpfmReadStop;
+        private Task<bool>              _lastDatabaseRead;
+        private CancellationTokenSource _lastDatabaseReadStop;
 
         // Counts the database reads started, so a read that a newer one replaced is not loaded.
         private int _databaseReadsStarted;
@@ -623,7 +624,7 @@ namespace CAIME
         {
             Project = null;
             _databaseRead = null;
-            _lastRpfmReadStop?.Cancel();
+            _lastDatabaseReadStop?.Cancel();
 
             OnCloseProject?.Invoke(this, new RoutedEventArgs());
         }
@@ -656,61 +657,44 @@ namespace CAIME
         }
 
         /// <summary>
-        /// Starts reading the required database tables through RPFM, from the game's own packs with
-        /// the project's mod layered over them when one is recorded. Starting the RPFM server and
-        /// reading the packs takes a while, so the read runs in the background: the map can be viewed
-        /// and edited meanwhile, and only the steps that need the database wait for it. Once read, the
-        /// tables are loaded into <paramref name="project"/> on the UI thread and
-        /// <see cref="OnDatabaseLoaded"/> is raised. Without an RPFM path nothing is read, and the
-        /// project stays without a database.
+        /// Starts reading the required database tables: from the game's Assembly Kit when Assembly Kit
+        /// Integration is on, and otherwise through RPFM, from the game's own packs with the project's
+        /// mod layered over them when one is recorded. Reading takes a while (starting the RPFM server
+        /// and reading the packs, or loading the Assembly Kit's XML), so the read runs in the
+        /// background: the map can be viewed and edited meanwhile, and only the steps that need the
+        /// database wait for it. Once read, the tables are loaded into <paramref name="project"/> on
+        /// the UI thread and <see cref="OnDatabaseLoaded"/> is raised. With nowhere to read them from
+        /// nothing is read, and the project stays without a database.
         /// </summary>
         private void StartReadingDatabase(Project project)
         {
             _databaseRead = null;
             var readNumber = ++_databaseReadsStarted;
 
-            // Whatever read is still running has been replaced: stop it at its next request to RPFM.
-            _lastRpfmReadStop?.Cancel();
+            // Whatever read is still running has been replaced: stop it at its next request to RPFM,
+            // or before its next Assembly Kit table.
+            _lastDatabaseReadStop?.Cancel();
 
-            var rpfmFolder = PreferencesViewModel.Instance.RpfmPath;
-            if (string.IsNullOrEmpty(rpfmFolder))
+            var source = PreferencesViewModel.Instance.IsAssemblyKitIntegrationEnabled
+                ? GetAssemblyKitSource(project)
+                : GetRpfmSource(project);
+
+            if (source == null)
             {
-                LoggerViewModel.Log(
-                    $"No RPFM path is configured, so {project.Game}'s database (ground type names/costs, region names, " +
-                    "campaign data) can't be read, and the map can't be processed or validated until it is - set the " +
-                    "RPFM path in Settings > Preferences.",
-                    LogLevel.ErrorMessageBox);
                 return;
             }
-
-            if (!Rpfm.GameMappingProvider.IsSupported(project.Game))
-            {
-                LoggerViewModel.Log($"CAIME cannot read {project.Game}'s database through RPFM.", LogLevel.ErrorMessageBox);
-                _databaseRead = Task.FromResult(false);
-                return;
-            }
-
-            // The mod is optional and per-project: if the metadata simply doesn't record one (a new
-            // project, or one that has never needed a mod override), that's a normal state, not an
-            // error - every table just comes from the game's own packs. Never prompt for it here;
-            // it's set deliberately via Settings > RPFM Workflow when wanted.
-            var modPackName = Rpfm.MetadataService.GetModPackName(project.ProjectPath);
-
-            // Built here rather than in the background: it takes the map's land and sea regions as
-            // they are when the read starts, not while they are being edited.
-            var session = new Rpfm.RpfmWorkflowSession(project.Game, rpfmFolder, modPackName, project.MapHexFile);
 
             // Null in the CLI, which has no UI thread: there the tables are loaded on the reading thread.
             var dispatcher = Application.Current?.Dispatcher;
 
-            LoggerViewModel.Log("Reading the database through RPFM. The map can be edited and saved meanwhile; processing and validation wait for it.", LogLevel.Info);
+            LoggerViewModel.Log($"Reading the database {source.From}. The map can be edited and saved meanwhile; processing and validation wait for it.", LogLevel.Info);
 
-            var previousRead = _lastRpfmRead;
+            var previousRead = _lastDatabaseRead;
             var stop         = new CancellationTokenSource();
 
             _databaseRead = Task.Run(() =>
             {
-                IReadOnlyDictionary<string, Rpfm.RpfmTable> tables = null;
+                IReadOnlyDictionary<string, DatabaseTable> tables = null;
                 Exception failure = null;
 
                 // Waited for here, not on the UI thread, which the previous read ends on (see
@@ -725,7 +709,7 @@ namespace CAIME
 
                 try
                 {
-                    tables = session.Prepare(stop.Token);
+                    tables = source.Read(stop.Token);
                 }
                 // Including being stopped, when a newer read or closing the project replaced this
                 // one: FinishReadingDatabase then drops it unreported.
@@ -735,15 +719,94 @@ namespace CAIME
                 }
 
                 return dispatcher == null
-                    ? FinishReadingDatabase(project, readNumber, tables, failure)
-                    : dispatcher.Invoke(() => FinishReadingDatabase(project, readNumber, tables, failure));
+                    ? FinishReadingDatabase(project, readNumber, source, tables, failure)
+                    : dispatcher.Invoke(() => FinishReadingDatabase(project, readNumber, source, tables, failure));
             });
 
-            _lastRpfmRead     = _databaseRead;
-            _lastRpfmReadStop = stop;
+            _lastDatabaseRead     = _databaseRead;
+            _lastDatabaseReadStop = stop;
         }
 
-        private bool FinishReadingDatabase(Project project, int readNumber, IReadOnlyDictionary<string, Rpfm.RpfmTable> tables, Exception failure)
+        /// <summary>Where a database read takes its tables from, and the means to read them.</summary>
+        private sealed class DatabaseSource
+        {
+            // Completes "Reading the database ...": "through RPFM" or "from the Assembly Kit".
+            public string From { get; }
+            public Func<CancellationToken, IReadOnlyDictionary<string, DatabaseTable>> Read { get; }
+
+            public DatabaseSource(string from, Func<CancellationToken, IReadOnlyDictionary<string, DatabaseTable>> read)
+            {
+                From = from;
+                Read = read;
+            }
+        }
+
+        // Null, after telling the user, when the database can't be read through RPFM.
+        private static DatabaseSource GetRpfmSource(Project project)
+        {
+            var rpfmFolder = PreferencesViewModel.Instance.RpfmPath;
+            if (string.IsNullOrEmpty(rpfmFolder))
+            {
+                LoggerViewModel.Log(
+                    $"No RPFM path is configured, so {project.Game}'s database (ground type names/costs, region names, " +
+                    "campaign data) can't be read, and the map can't be processed or validated until it is - set the " +
+                    "RPFM path in Settings > Preferences.",
+                    LogLevel.ErrorMessageBox);
+                return null;
+            }
+
+            if (!Rpfm.GameMappingProvider.IsSupported(project.Game))
+            {
+                LoggerViewModel.Log($"CAIME cannot read {project.Game}'s database through RPFM.", LogLevel.ErrorMessageBox);
+                return null;
+            }
+
+            // The mod is optional and per-project: if the metadata simply doesn't record one (a new
+            // project, or one that has never needed a mod override), that's a normal state, not an
+            // error - every table just comes from the game's own packs. Never prompt for it here;
+            // it's set deliberately via Settings > RPFM Workflow when wanted.
+            var modPackName = Rpfm.MetadataService.GetModPackName(project.ProjectPath);
+
+            // Built here rather than in the background: it takes the map's land and sea regions as
+            // they are when the read starts, not while they are being edited.
+            var session = new Rpfm.RpfmWorkflowSession(project.Game, rpfmFolder, modPackName, project.MapHexFile);
+
+            return new DatabaseSource("through RPFM", session.Prepare);
+        }
+
+        // Null, after telling the user, when the game has no Assembly Kit path. Nothing is read
+        // through RPFM, so the project's mod is not read either.
+        private static DatabaseSource GetAssemblyKitSource(Project project)
+        {
+            var assemblyKitPath = PreferencesViewModel.Instance.GetAssKitPath(project.Game);
+            if (string.IsNullOrEmpty(assemblyKitPath))
+            {
+                LoggerViewModel.Log(
+                    $"Assembly Kit Integration is on, but no Assembly Kit path is configured for {project.Game}, so its database " +
+                    "(ground type names/costs, region names, campaign data) can't be read, and the map can't be processed or " +
+                    "validated until it is - set the Assembly Kit path in Settings > Preferences, or turn Assembly Kit " +
+                    "Integration off to read the database through RPFM.",
+                    LogLevel.ErrorMessageBox);
+                return null;
+            }
+
+            var modPackName = Rpfm.MetadataService.GetModPackName(project.ProjectPath);
+            if (!string.IsNullOrEmpty(modPackName))
+            {
+                LoggerViewModel.Log(
+                    $"The project's mod, {modPackName}, is not read: with Assembly Kit Integration on, the whole database " +
+                    "comes from the Assembly Kit.", LogLevel.Warning);
+            }
+
+            // Taken here rather than in the background: the map's land and sea regions as they are
+            // when the read starts, not while they are being edited.
+            var isSeaByRegion = project.MapHexFile.GetIsSeaByRegion();
+
+            return new DatabaseSource("from the Assembly Kit",
+                stop => AssemblyKit.AssemblyKitDatabaseReader.Read(project.Game, assemblyKitPath, isSeaByRegion, stop));
+        }
+
+        private bool FinishReadingDatabase(Project project, int readNumber, DatabaseSource source, IReadOnlyDictionary<string, DatabaseTable> tables, Exception failure)
         {
             // Closed, replaced by another project, or read again while its tables were read.
             if (Project != project || readNumber != _databaseReadsStarted)
@@ -753,7 +816,7 @@ namespace CAIME
 
             if (failure != null)
             {
-                LoggerViewModel.Log($"Reading the database through RPFM failed: {failure.Message}\n\n" +
+                LoggerViewModel.Log($"Reading the database {source.From} failed: {failure.Message}\n\n" +
                     "The map can still be edited and saved, but not processed or validated this session. Fix that, then reopen the project.",
                     LogLevel.ErrorMessageBox);
                 return false;
@@ -764,7 +827,7 @@ namespace CAIME
                 return false;
             }
 
-            LoggerViewModel.Log("RPFM database tables read successfully. Processing and validation are now available.", LogLevel.Info);
+            LoggerViewModel.Log($"Database tables read {source.From} successfully. Processing and validation are now available.", LogLevel.Info);
             OnDatabaseLoaded?.Invoke(this, new ProjectEventArgs(project));
             return true;
         }
