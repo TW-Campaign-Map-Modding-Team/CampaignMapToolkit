@@ -124,7 +124,7 @@ namespace CAIME.Validators
 
                     if (hex.TownSlotIndex == Hex.PORT_SLOT_INDEX)
                     {
-                        if (hex.RegionId < landRegionsCount)
+                        if (hex.RegionId >= 0 && hex.RegionId < landRegionsCount)
                         {
                             regionHasPortSlot[hex.RegionId] = true;
                         }
@@ -281,7 +281,9 @@ namespace CAIME.Validators
                 }
             }
 
-            return !failed;
+            var layoutPassed = ThreeKingdomsLayoutChecks.ValidateTowns(mapHexFile);
+
+            return !failed && layoutPassed;
         }
 
         /// <summary>

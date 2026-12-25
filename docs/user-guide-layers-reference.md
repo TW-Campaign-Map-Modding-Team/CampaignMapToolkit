@@ -312,6 +312,9 @@ Each validator checks for a specific set of rules. The table below explains what
 | River edge pointing off the map | Warning | A river hex at the map border has an edge pointing outside the map boundary. | Remove the river edge direction pointing off-map. |
 | River edge pointing into a sea hex | Warning | A river hex has an edge that connects to a neighbouring sea hex. | Rivers must connect only to land hexes. |
 | Isolated river hex | Info | A river hex has no river neighbours. This is allowed, but likely a mistake. | Connect it to a river network or remove it if unintentional. |
+| River and road share a hex without crossing straight | Warning | (Three Kingdoms only) The river does not enter and leave through opposite edges with one road edge on each side of it. No tile fits both, so the river may be cut there. | Move the river beside the road, or let it cross straight. |
+| River junction leading into another junction or a road | Info | (Three Kingdoms only) The hex straight above or below a three-way junction, on the side where the junction has an arm, is another junction or a road. The game may show the junction without water. | Check it in game; if the water is missing, move one of the two by a hex. |
+| River of fewer than 5 hexes | Info | (Three Kingdoms only) Usually a leftover from editing. | Join it to a river or remove it if unintentional. |
 
 ---
 
@@ -343,6 +346,8 @@ Each validator checks for a specific set of rules. The table below explains what
 | Disconnected/duplicate slot clusters | Warning | The same slot index appears as two separate unconnected groups of hexes in one region. | Remove the duplicate cluster; each slot should be one continuous group. |
 | Minimum slot size not met | Warning | (Classic games) A slot has fewer than 7 hexes total. | Expand the settlement to at least 7 hexes. |
 | Region has no town slots but is not fully impassable | Warning | A passable land region has no settlement. | Add at least one town slot, or mark the entire region impassable if it is a wasteland. |
+| Beach touching a town without a port | Warning | (Three Kingdoms only) The game may crash when an army lands on that beach. | Turn the beach hexes touching the town into cliffs, so that armies land further along the shore. |
+| Separate groups of obstacles around a town | Warning | (Three Kingdoms only) Rivers, sea, beaches, cliffs and impassable hexes in the two rings around the town do not form a single stretch. The game may give the town no banner and no zone of control. | Clear the two rings around the town, or join the obstacles into one stretch. |
 
 ---
 
