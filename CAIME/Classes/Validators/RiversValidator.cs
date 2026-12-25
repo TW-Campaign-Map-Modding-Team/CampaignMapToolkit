@@ -78,7 +78,9 @@ namespace CAIME.Validators
                 }
             });
 
-            return failed == 0;
+            var layoutPassed = ThreeKingdomsLayoutChecks.ValidateRivers(mapHexFile);
+
+            return failed == 0 && layoutPassed;
         }
     }
 }

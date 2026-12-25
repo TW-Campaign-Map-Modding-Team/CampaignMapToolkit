@@ -387,6 +387,7 @@
     <Compile Include="Classes\Validators\BeachesValidator.cs" />
     <Compile Include="Classes\Validators\BridgesValidator.cs" />
     <Compile Include="Classes\Validators\RiversValidator.cs" />
+    <Compile Include="Classes\Validators\ThreeKingdomsLayoutChecks.cs" />
     <Compile Include="Classes\Validators\TownSlotsValidator.cs" />
     <Compile Include="Classes\Validators\RoadsValidator.cs" />
     <Compile Include="Classes\Validators\ClimatesValidator.cs" />
